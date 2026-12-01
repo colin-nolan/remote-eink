@@ -1,6 +1,4 @@
 [run]
 branch = True
-source = .
-omit =
-    remote_eink/tests/*
+source = remote_eink
 parallel = True

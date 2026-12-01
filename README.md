@@ -38,6 +38,9 @@ The `webserver` extra enables the production server and its integration tests.
 CI runs on Python 3.15. Interprocess requests use standard-library multiprocessing
 pipes with cloudpickle to serialize closures and image data callbacks.
 
+Application code and its OpenAPI specification live in `src/remote_eink/`.
+Tests and test fixtures live in `test/`, outside the distributed package.
+
 ### Implementation
 `FlaskApp` app:
 - Takes multiple `DisplayController` instances.
