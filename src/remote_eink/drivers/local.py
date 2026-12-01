@@ -1,13 +1,13 @@
 import io
 import logging
+import math
 import sys
 import tkinter as tk
 from multiprocessing import Process
-from multiprocessing.connection import Pipe, Connection
-from threading import Thread, RLock
+from multiprocessing.connection import Connection, Pipe
+from threading import RLock, Thread
 
-import math
-from PIL import ImageTk, Image
+from PIL import Image, ImageTk
 
 from remote_eink.drivers.base import BaseDisplayDriver
 
@@ -96,7 +96,8 @@ class _LocalScreenWindow:
 
     def stop(self):
         with self._display_lock:
-            self._window.quit()
+            if self._window is not None:
+                self._window.quit()
             self._window = None
 
     def _handle_display_requests(self):
@@ -111,6 +112,8 @@ class _LocalScreenWindow:
         print("requests end")
 
     def _display(self, image_data: bytes):
+        if self._window is None:
+            return
         for widget in self._window.winfo_children():
             widget.destroy()
 
@@ -126,5 +129,5 @@ class _LocalScreenWindow:
 
             tk_image = ImageTk.PhotoImage(pillow_image)
             label = tk.Label(self._window, image=tk_image)
-            label.photo = tk_image
+            self._photo = tk_image
             label.pack(side="bottom", fill="both", expand=True)

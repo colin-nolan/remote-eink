@@ -9,10 +9,9 @@ class TestAppLifecycle(unittest.TestCase):
         app = create_app([])
         loop, thread = app.extensions["remote_eink_asgi"]
         try:
-            with app.test_client() as client:
-                with client.get("/display") as response:
-                    self.assertEqual(200, response.status_code)
-                    self.assertEqual([], response.json)
+            with app.test_client() as client, client.get("/display") as response:
+                self.assertEqual(200, response.status_code)
+                self.assertEqual([], response.json)
         finally:
             destroy_app(app)
         self.assertFalse(thread.is_alive())

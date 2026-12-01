@@ -1,7 +1,6 @@
 import logging
 import time
-from threading import Thread, Semaphore
-from typing import Optional
+from threading import Semaphore, Thread
 
 from remote_eink.app import destroy_app
 
@@ -41,12 +40,12 @@ class Server:
         :param interface: interface server is bound to
         :param port: port the server is using
         """
-        self.app: Optional[Flask] = app
+        self.app: Flask | None = app
         self.interface = interface
         self.port = port
         self.server_set = Semaphore(0)
-        self.server: Optional[wsgi.Server] = None
-        self.thread: Optional[Thread] = None
+        self.server: wsgi.Server | None = None
+        self.thread: Thread | None = None
 
     def stop(self, timeout_in_seconds: float = _DEFAULT_STOP_TIMEOUT):
         """
@@ -61,7 +60,7 @@ class Server:
                 self.thread.join(timeout_in_seconds)
 
 
-def run(app: Flask, *, interface: str = "0.0.0.0", port: int = 8080, server: Server = None):
+def run(app: Flask, *, interface: str = "0.0.0.0", port: int = 8080, server: Server | None = None):
     """
     Runs the given app in a production WSGI server.
     :param app: app to run on the server

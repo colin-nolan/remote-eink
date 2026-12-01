@@ -1,7 +1,5 @@
-from typing import Dict, Optional, List
-
-from remote_eink.images import ImageType, ImageMetadata
-from remote_eink.storage.manifest.base import Manifest, ManifestRecord, ManifestAlreadyExistsError
+from remote_eink.images import ImageMetadata, ImageType
+from remote_eink.storage.manifest.base import Manifest, ManifestAlreadyExistsError, ManifestRecord
 
 
 class InMemoryManifest(Manifest):
@@ -13,12 +11,12 @@ class InMemoryManifest(Manifest):
         """
         Constructor.
         """
-        self._manifest_records: Dict[str, ManifestRecord] = {}
+        self._manifest_records: dict[str, ManifestRecord] = {}
 
-    def get_by_image_id(self, image_id: str) -> Optional[ManifestRecord]:
+    def get_by_image_id(self, image_id: str) -> ManifestRecord | None:
         return self._manifest_records.get(image_id)
 
-    def get_by_storage_location(self, storage_location: str) -> Optional[ManifestRecord]:
+    def get_by_storage_location(self, storage_location: str) -> ManifestRecord | None:
         # Not optimising here unless actually required
         try:
             return next(
@@ -30,7 +28,7 @@ class InMemoryManifest(Manifest):
         except StopIteration:
             return None
 
-    def list(self) -> List[ManifestRecord]:
+    def list(self) -> list[ManifestRecord]:
         return list(self._manifest_records.values())
 
     def add(self, image_id: str, image_type: ImageType, image_metadata: ImageMetadata, storage_location: str):

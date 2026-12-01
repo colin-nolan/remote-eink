@@ -1,18 +1,19 @@
 import logging
 from enum import Enum, unique
 from io import BytesIO
-from typing import Dict, Any
+from typing import Any
 
-from remote_eink.images import Image, FunctionBasedImage
+from PIL import Image as PilImage
+
+from remote_eink.images import FunctionBasedImage, Image
 from remote_eink.transformers.base import (
+    BaseMutableImageTransformer,
     ImageTypeToPillowFormat,
     InvalidConfigurationError,
-    BaseMutableImageTransformer,
 )
 
 _logger = logging.getLogger(__name__)
 
-from PIL import Image as PilImage
 
 ROTATION_METADATA_KEY = "rotation"
 
@@ -53,7 +54,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         return byte_io.getvalue()
 
     @property
-    def configuration(self) -> Dict[str, Any]:
+    def configuration(self) -> dict[str, Any]:
         return {
             RotateConfigurationParameter.ANGLE.value: self.angle,
             RotateConfigurationParameter.EXPAND.value: self.expand,
@@ -85,7 +86,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         self.expand = expand
         self.fill_color = fill_color
 
-    def modify_configuration(self, configuration: Dict[str, Any]):
+    def modify_configuration(self, configuration: dict[str, Any]):
         for key, value in configuration.items():
             if key == RotateConfigurationParameter.ANGLE.value:
                 self.angle = float(value)
@@ -112,12 +113,13 @@ class ImageRotationAwareRotateImageTransformer(RotateImageTransformer):
     @property
     def description(self) -> str:
         return (
-            f"Rotates an image (currently by {self.angle} degrees, in addition to applying the image specific "
-            f"rotation)"
+            f"Rotates an image (currently by {self.angle} degrees, in addition to applying the image specific rotation)"
         )
 
     def transform(self, image: Image) -> Image:
         image_rotation = image.metadata.get(ROTATION_METADATA_KEY, 0)
+        if not isinstance(image_rotation, (int, float)):
+            raise InvalidConfigurationError("Image rotation must be a number")
         return FunctionBasedImage(
             image.identifier,
             lambda: RotateImageTransformer.rotate(image, self.angle + image_rotation, self.expand, self.fill_color),

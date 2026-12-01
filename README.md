@@ -25,14 +25,18 @@ CFLAGS="-fcommon" poetry install
 
 ## Development
 
-Requires Python 3.11 or newer (up to 3.15) and Poetry 2.5 or newer.
+Requires Python 3.11 or newer (up to 3.15), Poetry 2.5 or newer, and Just.
 
 ```sh
-poetry sync -E webserver
-poetry run scripts/test/run-python-tests.sh
-poetry run scripts/test/run-python-style-check.sh
-poetry build
+just setup
+just check true
+just test
+just build
 ```
+
+Use `just fix` to format code and apply Ruff lint fixes, or `just typecheck` to run
+Pyright on application code on its own. `just check true` checks formatting, lint, and types without
+modifying files. `just test` writes `coverage.xml` for Codecov.
 
 The `webserver` extra enables the production server and its integration tests.
 CI runs on Python 3.15. Interprocess requests use standard-library multiprocessing

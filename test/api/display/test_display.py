@@ -34,7 +34,7 @@ class TestDisplayApi(AppTestBase):
         )
 
     def test_get_not_exist(self):
-        result = self.client.get(f"/display/does-not-exist")
+        result = self.client.get("/display/does-not-exist")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
     def test_get_with_no_images(self):

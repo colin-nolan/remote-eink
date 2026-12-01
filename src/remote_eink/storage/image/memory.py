@@ -1,4 +1,4 @@
-from typing import Iterable, Dict, Optional, List
+from collections.abc import Iterable
 
 from remote_eink.images import Image
 from remote_eink.storage.image.base import BaseImageStore, ImageAlreadyExistsError
@@ -14,13 +14,13 @@ class InMemoryImageStore(BaseImageStore):
         return "InMemory"
 
     def __init__(self, images: Iterable[Image] = ()):
-        self._images: Dict[str, Image] = {}
+        self._images: dict[str, Image] = {}
         super().__init__(images)
 
-    def _get(self, image_id: str) -> Optional[Image]:
+    def _get(self, image_id: str) -> Image | None:
         return self._images.get(image_id)
 
-    def _list(self) -> List[Image]:
+    def _list(self) -> list[Image]:
         return sorted(list(self._images.values()), key=lambda image: image.identifier)
 
     def _add(self, image: Image):

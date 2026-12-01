@@ -1,5 +1,5 @@
-import os
 import sys
+from pathlib import Path
 
 from remote_eink.app import create_app
 from remote_eink.controllers.cycling import AutoCyclingDisplayController
@@ -8,7 +8,7 @@ from remote_eink.images import DataBasedImage, ImageType
 from remote_eink.storage.image.memory import InMemoryImageStore
 from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 
-IMAGE_DIRECTORY = f"{os.path.dirname(__file__)}/../tests/_resources"
+IMAGE_DIRECTORY = Path(__file__).resolve().parents[3] / "test" / "_resources"
 
 
 def main(port: int = 8080):
@@ -21,7 +21,7 @@ def main(port: int = 8080):
     display_controller.image_store.add(
         DataBasedImage(
             "black",
-            open(f"{IMAGE_DIRECTORY}/black.png", "rb").read(),
+            (IMAGE_DIRECTORY / "black.png").read_bytes(),
             ImageType.PNG,
             metadata={ROTATION_METADATA_KEY: 90},
         )
@@ -29,7 +29,7 @@ def main(port: int = 8080):
     display_controller.image_store.add(
         DataBasedImage(
             "white",
-            open(f"{IMAGE_DIRECTORY}/white.jpg", "rb").read(),
+            (IMAGE_DIRECTORY / "white.jpg").read_bytes(),
             ImageType.JPG,
         )
     )

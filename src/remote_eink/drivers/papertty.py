@@ -1,6 +1,7 @@
 import logging
+from collections.abc import Callable
 from io import BytesIO
-from typing import Callable, TypeVar, ParamSpec, Optional, Type
+from typing import ParamSpec, TypeVar
 
 from PIL import Image as PILImage
 
@@ -33,14 +34,14 @@ class PaperTtyDisplayDriver(BaseDisplayDriver):
     PaperTTY-based device driver.
     """
 
-    def __init__(self, device_driver_type: Type[DeviceDisplayDriver]):
+    def __init__(self, device_driver_type: type[DeviceDisplayDriver]):
         """
         Constructor.
         :param device_driver_type: type of PaperTTY device display driver
         """
         super().__init__()
         self._device_driver_type = device_driver_type
-        self._papertty: Optional[PaperTTY] = None
+        self._papertty: PaperTTY | None = None
         # Wake will initialise PaperTTY
         self._wake()
 

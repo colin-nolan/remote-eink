@@ -1,16 +1,17 @@
 import asyncio
 import os
+from collections.abc import Collection
 from threading import Thread
-from typing import Collection, Optional
+from typing import Any, cast
 from uuid import uuid4
 
 import connexion
 from a2wsgi import ASGIMiddleware
-from flask import Flask
-from flask import current_app
+from a2wsgi.asgi_typing import ASGIApp
+from flask import Flask, current_app
 from flask_cors import CORS
 
-from remote_eink.app_data import apps_data, AppData
+from remote_eink.app_data import AppData, apps_data
 from remote_eink.controllers.base import DisplayController
 from remote_eink.resolver import CustomRestResolver
 
@@ -34,7 +35,7 @@ def create_app(display_controllers: Collection[DisplayController]) -> Flask:
     loop_thread = Thread(target=loop.run_forever, name="remote-eink-asgi", daemon=True)
     loop_thread.start()
     app.app.extensions["remote_eink_asgi"] = (loop, loop_thread)
-    app.app.wsgi_app = ASGIMiddleware(app, loop=loop)
+    app.app.wsgi_app = cast(Any, ASGIMiddleware(cast(ASGIApp, app), loop=loop))
     CORS(app.app)
 
     identifier = str(uuid4())
@@ -46,7 +47,7 @@ def create_app(display_controllers: Collection[DisplayController]) -> Flask:
     return app.app
 
 
-def get_app_data(app: Optional[Flask] = None) -> AppData:
+def get_app_data(app: Flask | None = None) -> AppData:
     """
     Gets the app data for the given Flask app.
     :param app: Flask app to get data for (defaults to current app)
@@ -57,7 +58,7 @@ def get_app_data(app: Optional[Flask] = None) -> AppData:
         return apps_data[app.config[APP_ID_PROPERTY]]
 
 
-def destroy_app(app: Optional[Flask] = None):
+def destroy_app(app: Flask | None = None):
     """
     Destroys the given flask app
     :param app: Flask app to destroy (defaults to current app)

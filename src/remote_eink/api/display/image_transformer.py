@@ -1,6 +1,6 @@
-from enum import unique, Enum
+from enum import Enum, unique
 from http import HTTPStatus
-from typing import Dict
+from typing import Any, cast
 
 from flask import Response, make_response
 from marshmallow import Schema, fields
@@ -24,6 +24,8 @@ def get(displayId: str, imageTransformerId: str) -> Response:
     try:
         # Both should be in try block as it's possible for it to be removed mid-operation due to the lack of lock
         image_transformer = image_transformers.get_by_id(imageTransformerId)
+        if image_transformer is None:
+            raise KeyError(imageTransformerId)
         position = image_transformers.get_position(imageTransformerId)
     except KeyError:
         return make_response(
@@ -31,16 +33,20 @@ def get(displayId: str, imageTransformerId: str) -> Response:
         )
 
     # XXX: there is probably a better way to deal with the concept of "position"
-    serialised_image_transformer = dict(**_ImageTransformerSchema().dump(image_transformer), position=position)
+    serialised_image_transformer = dict(
+        cast(dict[str, Any], _ImageTransformerSchema().dump(image_transformer)), position=position
+    )
     return make_response(serialised_image_transformer, HTTPStatus.OK)
 
 
 @handle_display_controller_not_found_response
-def put(displayId: str, imageTransformerId: str, body: Dict) -> Response:
+def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
     image_transformers = RemoteThreadImageTransformerSequence(displayId)
     try:
         # Both should be in try block as it's possible for it to be removed mid-operation due to the lack of lock
         image_transformer = image_transformers.get_by_id(imageTransformerId)
+        if image_transformer is None:
+            raise KeyError(imageTransformerId)
         position = image_transformers.get_position(imageTransformerId)
     except KeyError:
         return make_response(

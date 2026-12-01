@@ -1,7 +1,7 @@
 import logging
-from abc import abstractmethod, ABCMeta
-from enum import unique, Enum, auto
-from typing import Dict, Any
+from abc import ABCMeta, abstractmethod
+from enum import Enum, auto, unique
+from typing import Any
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image, ImageType
@@ -94,11 +94,9 @@ class ImageTransformer(metaclass=ABCMeta):
             return False
         if other.configuration != self.configuration:
             return False
-        if other.active != self.active:
-            return False
-        return True
+        return other.active == self.active
 
-    def __hash__(self) -> hash:
+    def __hash__(self) -> int:
         return hash(self.identifier)
 
 
@@ -149,7 +147,7 @@ class ListenableMutableImageTransformer(ImageTransformer):
         self.event_listeners.call_listeners(ListenableMutableImageTransformer.Event.ACTIVATE_STATE, [active])
 
     @property
-    def configuration(self) -> Dict[str, Any]:
+    def configuration(self) -> dict[str, Any]:
         return self._image_transformer.configuration
 
     @property
@@ -168,7 +166,7 @@ class ListenableMutableImageTransformer(ImageTransformer):
         self._image_transformer = image_transformer
         self.event_listeners = EventListenerController[ListenableMutableImageTransformer.Event]()
 
-    def modify_configuration(self, configuration: Dict[str, Any]):
+    def modify_configuration(self, configuration: dict[str, Any]):
         return self._image_transformer.modify_configuration(configuration)
 
     def transform(self, image: Image) -> Image:

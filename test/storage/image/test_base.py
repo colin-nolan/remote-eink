@@ -10,7 +10,7 @@ from remote_eink.storage.image.base import (
 )
 from remote_eink.storage.image.file_system import FileSystemImageStore
 from remote_eink.storage.image.memory import InMemoryImageStore
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 from test.storage.image._common import AbstractTest
 
 _ImageStoreType = TypeVar("_ImageStoreType", bound=ImageStore)

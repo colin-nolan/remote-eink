@@ -1,5 +1,4 @@
 import unittest
-from typing import Optional
 
 from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.storage.image.base import ImageStore
@@ -14,7 +13,7 @@ class TestSimpleDisplayController(AbstractTest.TestDisplayController[SimpleDispl
     """
 
     def create_display_controller(
-        self, image_store: Optional[ImageStore] = None, *args, **kwargs
+        self, image_store: ImageStore | None = None, *args, **kwargs
     ) -> SimpleDisplayController:
         return SimpleDisplayController(
             DummyBaseDisplayDriver(), image_store if image_store is not None else InMemoryImageStore()

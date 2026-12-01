@@ -1,12 +1,11 @@
-import unittest
 from http import HTTPStatus
 
-from test._common import AppTestBase
 from remote_eink.transformers.base import ImageTransformer
 from remote_eink.transformers.simple import SimpleImageTransformer
+from test._common import AppTestBase
 
 try:
-    from remote_eink.transformers.rotate import RotateImageTransformer, RotateConfigurationParameter
+    from remote_eink.transformers.rotate import RotateConfigurationParameter, RotateImageTransformer
 
     IMAGE_TOOLS_INSTALLED = True
 except ImportError:
@@ -37,7 +36,7 @@ class TestImageTransformer(AppTestBase):
         )
 
     def test_list_when_display_does_not_exist(self):
-        result = self.client.get(f"/display/does-not-exist/image")
+        result = self.client.get("/display/does-not-exist/image")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
     def test_get(self):
@@ -53,7 +52,7 @@ class TestImageTransformer(AppTestBase):
             self.assertEqual(image_transformer.configuration, result.json["configuration"])
 
     def test_get_when_display_does_not_exist(self):
-        result = self.client.get(f"/display/does-not-exist/image-transformer/1")
+        result = self.client.get("/display/does-not-exist/image-transformer/1")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
     def test_get_when_image_transformer_does_not_exist(self):

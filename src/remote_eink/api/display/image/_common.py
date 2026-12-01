@@ -1,19 +1,19 @@
 import io
 import json
+from collections.abc import Mapping
 from http import HTTPStatus
 from types import MappingProxyType
 
+from flask import Response, make_response
 from PIL import Image as PilImage
 from PIL import UnidentifiedImageError
-from flask import make_response, Response
-from marshmallow import Schema, fields
 
 from remote_eink.api.display._common import (
     CONTENT_TYPE_HEADER,
     MimeTypeToImageType,
-    to_target_process,
     _display_id_handler,
     handle_display_controller_not_found_response,
+    to_target_process,
 )
 from remote_eink.controllers.base import DisplayController
 from remote_eink.images import FunctionBasedImage, Image
@@ -26,7 +26,7 @@ def put_image(
     display_id: str,
     content_type: str,
     data: bytes,
-    metadata: dict = MappingProxyType({}),
+    metadata: Mapping = MappingProxyType({}),
     *,
     overwrite: bool,
 ) -> Response:

@@ -1,7 +1,6 @@
-from abc import abstractmethod, ABCMeta
-from enum import unique, Enum, auto
+from abc import ABCMeta, abstractmethod
+from enum import Enum, auto, unique
 from threading import Timer
-from typing import Optional
 
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
@@ -42,7 +41,7 @@ class DisplayController(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def current_image(self) -> Optional[Image]:
+    def current_image(self) -> Image | None:
         """
         Image currently been displayed on the display.
         :return: displayed image or `None` if no image is being displayed. Image will not have any transforms applied
@@ -138,11 +137,11 @@ class SleepyDisplayController(ListenableDisplayController):
         return self._display_controller.identifier
 
     @property
-    def current_image(self) -> Optional[Image]:
+    def current_image(self) -> Image | None:
         return self._display_controller.current_image
 
     @property
-    def driver(self) -> DisplayDriver:
+    def driver(self) -> ListenableDisplayDriver:
         return self._display_controller.driver
 
     @property
@@ -176,7 +175,7 @@ class SleepyDisplayController(ListenableDisplayController):
         self._sleep_after_seconds = sleep_after_seconds
 
         self.started = False
-        self._sleep_timer: Optional[Timer] = None
+        self._sleep_timer: Timer | None = None
 
         self.event_listeners.add_listener(self._restart_sleep_timer, ListenableDisplayController.Event.DISPLAY_CHANGE)
 

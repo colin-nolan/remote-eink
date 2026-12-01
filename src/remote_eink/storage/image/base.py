@@ -1,9 +1,10 @@
-from abc import abstractmethod, ABCMeta
+from abc import ABCMeta, abstractmethod
+from collections.abc import Collection, Iterable, Iterator
 from enum import Enum, auto, unique
-from typing import Optional, Iterable, List, Collection, Iterator, Any
+from typing import Any
 
 from remote_eink.events import EventListenerController
-from remote_eink.images import Image, ImageDataReader, FunctionBasedImage
+from remote_eink.images import FunctionBasedImage, Image, ImageDataReader
 from remote_eink.storage.manifest.base import Manifest, ManifestRecord
 
 
@@ -30,7 +31,7 @@ class ImageStore(Collection[Image], metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def get(self, image_id: str) -> Optional[Image]:
+    def get(self, image_id: str) -> Image | None:
         """
         Gets the image with the given ID.
         :param image_id: ID of the image to get
@@ -38,7 +39,7 @@ class ImageStore(Collection[Image], metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def list(self) -> List[Image]:
+    def list(self) -> list[Image]:
         """
         Gets list of image in the store.
         :return: list of images
@@ -66,7 +67,7 @@ class BaseImageStore(ImageStore):
     """
 
     @abstractmethod
-    def _get(self, image_id: str) -> Optional[Image]:
+    def _get(self, image_id: str) -> Image | None:
         """
         Retrieves the image with the given ID.
         :param image_id: ID of the image to retrieve
@@ -74,7 +75,7 @@ class BaseImageStore(ImageStore):
         """
 
     @abstractmethod
-    def _list(self) -> List[Image]:
+    def _list(self) -> list[Image]:
         """
         List of stored images.
 
@@ -115,10 +116,10 @@ class BaseImageStore(ImageStore):
     def __contains__(self, x: Any) -> bool:
         return x in self.list()
 
-    def get(self, image_id: str) -> Optional[Image]:
+    def get(self, image_id: str) -> Image | None:
         return self._get(image_id)
 
-    def list(self) -> List[Image]:
+    def list(self) -> list[Image]:
         return self._list()
 
     def add(self, image: Image):
@@ -160,22 +161,24 @@ class ManifestBasedImageStore(BaseImageStore, metaclass=ABCMeta):
         :param storage_location: location of image to remove
         """
 
-    def __init__(self, images: Iterable[Image] = (), manifest: Manifest = None):
+    def __init__(self, images: Iterable[Image] = (), manifest: Manifest | None = None):
         """
         Constructor.
         :param images: images to add to the store
         :param manifest: optional manifest for the image store
         """
+        if manifest is None:
+            raise ValueError("A manifest is required")
         self._manifest = manifest
         super().__init__(images)
 
-    def _get(self, image_id: str) -> Optional[Image]:
+    def _get(self, image_id: str) -> Image | None:
         manifest_record = self._manifest.get_by_image_id(image_id)
         if manifest_record is None:
             return None
         return self._get_image(manifest_record)
 
-    def _list(self) -> List[Image]:
+    def _list(self) -> list[Image]:
         return [self._get_image(manifest_record) for manifest_record in self._manifest.list()]
 
     def _add(self, image: Image):
@@ -235,10 +238,10 @@ class ListenableImageStore(ImageStore):
     def __contains__(self, x: object) -> bool:
         return self._image_store.__contains__(x)
 
-    def get(self, image_id: str) -> Optional[Image]:
+    def get(self, image_id: str) -> Image | None:
         return self._image_store.get(image_id)
 
-    def list(self) -> List[Image]:
+    def list(self) -> list[Image]:
         return self._image_store.list()
 
     def add(self, image: Image):

@@ -3,11 +3,11 @@ from http import HTTPStatus
 from flask import make_response
 
 from remote_eink.api.display._common import (
+    ImageTypeToMimeTypes,
     RemoteThreadImageStore,
     handle_display_controller_not_found_response,
-    ImageTypeToMimeTypes,
 )
-from remote_eink.api.display.image import put_image
+from remote_eink.api.display.image._common import put_image
 
 
 @handle_display_controller_not_found_response

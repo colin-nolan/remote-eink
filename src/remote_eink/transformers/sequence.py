@@ -1,10 +1,10 @@
 from abc import ABCMeta, abstractmethod
-from enum import unique, Enum, auto
-from functools import singledispatch, singledispatchmethod
-from typing import Sequence, Optional, Union, Iterator
+from collections.abc import Iterator, Sequence
+from enum import Enum, auto, unique
+from typing import overload
 
 from remote_eink.events import EventListenerController
-from remote_eink.transformers.base import InvalidPositionError, ImageTransformer
+from remote_eink.transformers.base import ImageTransformer, InvalidPositionError
 
 
 class ImageTransformerSequence(Sequence[ImageTransformer], metaclass=ABCMeta):
@@ -13,7 +13,7 @@ class ImageTransformerSequence(Sequence[ImageTransformer], metaclass=ABCMeta):
     """
 
     @abstractmethod
-    def get_by_id(self, image_transformer_id: str) -> Optional[ImageTransformer]:
+    def get_by_id(self, image_transformer_id: str) -> ImageTransformer | None:
         """
         Gets an image transformer in the sequence by ID.
         :param image_transformer_id: the ID of the image transformer
@@ -21,7 +21,7 @@ class ImageTransformerSequence(Sequence[ImageTransformer], metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def get_position(self, image_transformer: Union[ImageTransformer, str]) -> int:
+    def get_position(self, image_transformer: ImageTransformer | str) -> int:
         """
         Gets the position of the given image transformer.
         :param image_transformer: the image transformer in the sequence or its ID
@@ -29,7 +29,7 @@ class ImageTransformerSequence(Sequence[ImageTransformer], metaclass=ABCMeta):
         :raises KeyError: when the image transformer is not in the sequence
         """
 
-    @singledispatchmethod
+    @abstractmethod
     def set_position(self, image_transformer: ImageTransformer | str, position: int):
         """
         Sets the position of an image transformer in the sequence.
@@ -41,7 +41,7 @@ class ImageTransformerSequence(Sequence[ImageTransformer], metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def add(self, image_transformer: ImageTransformer, position: Optional[int] = None):
+    def add(self, image_transformer: ImageTransformer, position: int | None = None):
         """
         Adds the given image transformer.
         :param image_transformer: transformer to add
@@ -70,7 +70,7 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
 
     def __init__(self, image_transformers: Sequence[ImageTransformer]):
         self._image_transformers = list(image_transformers)
-        self.event_listeners = EventListenerController[ImageTransformer]()
+        self.event_listeners = EventListenerController[SimpleImageTransformerSequence.Event]()
 
     def __len__(self) -> int:
         return len(self._image_transformers)
@@ -83,16 +83,22 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
             return False
         return any(image_transformer == x for image_transformer in self._image_transformers)
 
-    def __getitem__(self, position: int) -> ImageTransformer:
+    @overload
+    def __getitem__(self, position: int) -> ImageTransformer: ...
+
+    @overload
+    def __getitem__(self, position: slice) -> Sequence[ImageTransformer]: ...
+
+    def __getitem__(self, position: int | slice) -> ImageTransformer | Sequence[ImageTransformer]:
         return self._image_transformers[position]
 
-    def get_by_id(self, image_transformer_id: str) -> Optional[ImageTransformer]:
+    def get_by_id(self, image_transformer_id: str) -> ImageTransformer | None:
         for i, image_transformer in enumerate(self._image_transformers):
             if image_transformer.identifier == image_transformer_id:
                 return image_transformer
         return None
 
-    def get_position(self, image_transformer: Union[ImageTransformer, str]) -> int:
+    def get_position(self, image_transformer: ImageTransformer | str) -> int:
         identifier = image_transformer if isinstance(image_transformer, str) else image_transformer.identifier
         for i in range(len(self._image_transformers)):
             if self._image_transformers[i].identifier == identifier:
@@ -101,7 +107,10 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
 
     def set_position(self, image_transformer: ImageTransformer | str, position: int):
         if isinstance(image_transformer, str):
-            return self.set_position(self.get_by_id(image_transformer), position)
+            resolved = self.get_by_id(image_transformer)
+            if resolved is None:
+                raise KeyError(f"Image transformer not in sequence: {image_transformer}")
+            return self.set_position(resolved, position)
         if image_transformer not in self._image_transformers:
             raise KeyError(f"Image transformer not in sequence: {image_transformer}")
         if position < 0:
@@ -109,7 +118,7 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
         self._image_transformers.remove(image_transformer)
         self._image_transformers.insert(position, image_transformer)
 
-    def add(self, image_transformer: ImageTransformer, position: Optional[int] = None):
+    def add(self, image_transformer: ImageTransformer, position: int | None = None):
         if self.get_by_id(image_transformer.identifier) is not None:
             raise ValueError(f"Image transformer with same ID already exists: {image_transformer.identifier}")
         if position is None:

@@ -1,11 +1,12 @@
 import os
+from collections.abc import Callable, Iterable, Mapping
 from threading import Thread
-from typing import Dict, Callable, Any, Iterable, Mapping
+from typing import Any
 
 from remote_eink.controllers.base import DisplayController
 from remote_eink.multiprocess import CommunicationPipe
 
-apps_data: Dict[str, "AppData"] = {}
+apps_data: dict[str, "AppData"] = {}
 
 
 def _use_only_in_created_process(wrappable: Callable) -> Callable:
@@ -29,6 +30,8 @@ class AppData:
 
     @property
     def communication_pipe(self) -> CommunicationPipe:
+        if self._communication_pipe is None:
+            raise RuntimeError("Application data has been destroyed")
         return self._communication_pipe
 
     @property

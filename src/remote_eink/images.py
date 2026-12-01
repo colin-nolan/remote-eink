@@ -1,12 +1,13 @@
 import hashlib
 from abc import ABCMeta, abstractmethod
-from enum import unique, Enum
+from collections.abc import Callable, Mapping
+from enum import Enum, unique
 from types import MappingProxyType
-from typing import Any, Callable, Dict
+from typing import Any
 
 ImageDataReader = Callable[[], bytes]
 # XXX: ideally want to limit dict to "Self"
-ImageMetadata = dict[str, str | int | float | dict]
+ImageMetadata = Mapping[str, str | int | float | dict]
 
 
 @unique

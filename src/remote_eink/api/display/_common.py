@@ -1,18 +1,17 @@
+from collections.abc import Callable, Iterator, Sequence
 from http import HTTPStatus
-from itertools import product
-from typing import Callable, Any, Optional, Iterator, List, Union
+from typing import Any, overload
 
 from flask import current_app, make_response
 from marshmallow import Schema, fields
-from more_itertools import flatten
 
-from remote_eink.app import APP_ID_PROPERTY
 from remote_eink import app_data
+from remote_eink.app import APP_ID_PROPERTY
 from remote_eink.controllers.base import DisplayController
 from remote_eink.drivers.base import DisplayDriver
-from remote_eink.images import ImageType, Image
+from remote_eink.images import Image, ImageType
 from remote_eink.storage.image.base import ImageStore
-from remote_eink.transformers import ImageTransformerSequence, ImageTransformer
+from remote_eink.transformers import ImageTransformer, ImageTransformerSequence
 
 CONTENT_TYPE_HEADER = "Content-Type"
 
@@ -22,7 +21,9 @@ ImageTypeToMimeTypes = {
     ImageType.PNG: ("image/png",),
     ImageType.WEBP: ("image/webp",),
 }
-MimeTypeToImageType = dict(flatten(product(v, (k,)) for k, v in ImageTypeToMimeTypes.items()))
+MimeTypeToImageType = {
+    mime_type: image_type for image_type, mime_types in ImageTypeToMimeTypes.items() for mime_type in mime_types
+}
 
 
 class ImageSchema(Schema):
@@ -158,7 +159,7 @@ class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
         return self._read_on_remote("identifier")
 
     @property
-    def current_image(self) -> Optional[Image]:
+    def current_image(self) -> Image | None:
         return self._read_on_remote("current_image")
 
     @property
@@ -203,10 +204,10 @@ class RemoteThreadImageStore(ImageStore, RemoteThreadBase):
     def __contains__(self, __x: object) -> bool:
         return self._call_on_remote("__contains__")
 
-    def get(self, image_id: str) -> Optional[Image]:
+    def get(self, image_id: str) -> Image | None:
         return self._call_on_remote("get", image_id)
 
-    def list(self) -> List[Image]:
+    def list(self) -> list[Image]:
         return self._call_on_remote("list")
 
     def add(self, image: Image):
@@ -222,8 +223,12 @@ class RemoteThreadDisplayDriver(DisplayDriver, RemoteThreadBase):
         return self._read_on_remote("sleeping")
 
     @property
-    def image(self) -> Optional[Image]:
+    def image(self) -> Image | None:
         return self._read_on_remote("image")
+
+    @image.setter
+    def image(self, image: Image | None):
+        self._set_on_remote("image", image)
 
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller.driver)
@@ -236,19 +241,19 @@ class RemoteThreadDisplayDriver(DisplayDriver, RemoteThreadBase):
 
 
 class RemoteThreadImageTransformerSequence(ImageTransformerSequence, RemoteThreadBase):
-    def get_by_id(self, image_transformer_id: str) -> Optional[ImageTransformer]:
+    def get_by_id(self, image_transformer_id: str) -> ImageTransformer | None:
         transformer = self._call_on_remote("get_by_id", image_transformer_id)
         if transformer is None:
             return None
         return RemoteThreadImageTransformer(self.display_id, transformer.identifier)
 
-    def get_position(self, image_transformer: Union[ImageTransformer, str]) -> int:
+    def get_position(self, image_transformer: ImageTransformer | str) -> int:
         return self._call_on_remote("get_position", image_transformer)
 
-    def set_position(self, image_transformer: str, position: int):
+    def set_position(self, image_transformer: ImageTransformer | str, position: int):
         return self._call_on_remote("set_position", image_transformer, position)
 
-    def add(self, image_transformer: ImageTransformer, position: Optional[int] = None):
+    def add(self, image_transformer: ImageTransformer, position: int | None = None):
         return self._call_on_remote("add", image_transformer, position)
 
     def remove(self, image_transformer: ImageTransformer) -> bool:
@@ -257,7 +262,15 @@ class RemoteThreadImageTransformerSequence(ImageTransformerSequence, RemoteThrea
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller.image_transformers)
 
-    def __getitem__(self, i: int) -> ImageTransformer:
+    @overload
+    def __getitem__(self, i: int) -> ImageTransformer: ...
+
+    @overload
+    def __getitem__(self, i: slice) -> Sequence[ImageTransformer]: ...
+
+    def __getitem__(self, i: int | slice) -> ImageTransformer | Sequence[ImageTransformer]:
+        if isinstance(i, slice):
+            return [self[index] for index in range(*i.indices(len(self)))]
         transformer = self._call_on_remote("__getitem__", i)
         return RemoteThreadImageTransformer(self.display_id, transformer.identifier)
 

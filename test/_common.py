@@ -1,24 +1,24 @@
-import random
 from abc import ABCMeta
-from typing import Optional, Dict, Callable, Any
+from collections.abc import Callable
+from multiprocessing import get_context
+from multiprocessing.connection import Pipe
+from typing import Any
 from uuid import uuid4
 
-from flask_testing import TestCase
-from flask.testing import FlaskClient
 import cloudpickle
-from multiprocessing.connection import Pipe
-from multiprocessing import get_context
+from flask.testing import FlaskClient
+from flask_testing import TestCase
 
 from remote_eink.api.display._common import CONTENT_TYPE_HEADER, ImageTypeToMimeTypes
 from remote_eink.app import create_app, destroy_app, get_app_data
 from remote_eink.app_data import AppData
 from remote_eink.controllers.base import DisplayController
 from remote_eink.controllers.simple import SimpleDisplayController
-from remote_eink.images import ImageType, Image, FunctionBasedImage
+from remote_eink.images import FunctionBasedImage, Image
 from remote_eink.storage.image.memory import InMemoryImageStore
+from remote_eink.transformers.simple import SimpleImageTransformer
 from test.drivers._common import DummyBaseDisplayDriver
 from test.storage._common import WHITE_IMAGE
-from remote_eink.transformers.simple import SimpleImageTransformer
 
 
 def create_image(**kwargs) -> Image:
@@ -59,7 +59,7 @@ def create_dummy_display_controller(
     return SimpleDisplayController(driver=DummyBaseDisplayDriver(), **kwargs)
 
 
-def set_content_type_header(image: Image, headers: Optional[Dict] = None):
+def set_content_type_header(image: Image, headers: dict | None = None):
     """
     Sets content type header for the given image.
     :param image: image to set content type headers for
@@ -89,7 +89,7 @@ class AppTestBase(TestCase, metaclass=ABCMeta):
         return self._display_controllers[0]
 
     @property
-    def display_controllers(self) -> Dict[str, DisplayController]:
+    def display_controllers(self) -> dict[str, DisplayController]:
         return {x.identifier: x for x in self._display_controllers}
 
     @property

@@ -1,4 +1,0 @@
-[run]
-branch = True
-source = remote_eink
-parallel = True

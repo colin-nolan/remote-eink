@@ -1,6 +1,6 @@
 import hashlib
 import os
-from typing import Iterable, Optional
+from collections.abc import Iterable
 
 from remote_eink.images import Image, ImageDataReader
 from remote_eink.storage.image.base import ManifestBasedImageStore
@@ -17,7 +17,7 @@ class FileSystemImageStore(ManifestBasedImageStore):
     def friendly_type_name(self) -> str:
         return "FileSystem"
 
-    def __init__(self, root_directory: str, images: Iterable[Image] = (), manifest: Optional[Manifest] = None):
+    def __init__(self, root_directory: str, images: Iterable[Image] = (), manifest: Manifest | None = None):
         self._root_directory = root_directory
         if not os.path.exists(self._root_directory):
             os.makedirs(root_directory)

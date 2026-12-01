@@ -1,7 +1,7 @@
 import unittest
-from abc import abstractmethod, ABCMeta
+from abc import ABCMeta, abstractmethod
 from threading import Semaphore
-from typing import TypeVar, Generic
+from typing import Generic, TypeVar
 
 from remote_eink.transformers.base import (
     ImageTransformer,

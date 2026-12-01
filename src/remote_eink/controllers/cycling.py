@@ -1,4 +1,5 @@
-from typing import Optional, Sequence
+import contextlib
+from collections.abc import Sequence
 
 from apscheduler.schedulers import SchedulerNotRunningError
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -8,7 +9,7 @@ from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.drivers.base import DisplayDriver
 from remote_eink.images import Image
 from remote_eink.storage.image.base import ImageStore, ListenableImageStore
-from remote_eink.transformers import ImageTransformer, DEFAULT_TRANSFORMERS
+from remote_eink.transformers import DEFAULT_TRANSFORMERS, ImageTransformer
 
 
 class CyclableDisplayController(SimpleDisplayController):
@@ -24,7 +25,7 @@ class CyclableDisplayController(SimpleDisplayController):
         self,
         driver: DisplayDriver,
         image_store: ImageStore,
-        identifier: Optional[str] = None,
+        identifier: str | None = None,
         image_transformers: Sequence[ImageTransformer] = DEFAULT_TRANSFORMERS,
     ):
         """
@@ -43,7 +44,7 @@ class CyclableDisplayController(SimpleDisplayController):
         for image in self.image_store.list():
             self._add_to_queue(image.identifier)
 
-    def display_next_image(self) -> Optional[Image]:
+    def display_next_image(self) -> Image | None:
         """
         Displays the next image in the image queue.
         :return: image displayed or `None` if no images to display
@@ -98,7 +99,7 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         self,
         driver: DisplayDriver,
         image_store: ImageStore,
-        identifier: Optional[str] = None,
+        identifier: str | None = None,
         image_transformers: Sequence[ImageTransformer] = DEFAULT_TRANSFORMERS,
         cycle_image_after_seconds: float = DEFAULT_SECONDS_BETWEEN_CYCLE,
     ):
@@ -121,7 +122,5 @@ class AutoCyclingDisplayController(CyclableDisplayController):
 
     def stop(self):
         self._scheduler.remove_all_jobs()
-        try:
+        with contextlib.suppress(SchedulerNotRunningError):
             self._scheduler.pause()
-        except SchedulerNotRunningError:
-            pass

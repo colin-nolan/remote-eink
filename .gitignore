@@ -266,3 +266,6 @@ dmypy.json
 
 # Custom
 !src/remote_eink/storage/manifest
+
+# Ruff cache
+.ruff_cache/

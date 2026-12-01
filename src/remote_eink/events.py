@@ -1,8 +1,9 @@
+import contextlib
 from collections import defaultdict
-
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from types import MappingProxyType
-from typing import Any, TypeVar, Generic, Callable, Set, Sequence, Dict
+from typing import Any, Generic, TypeVar
 
 EventType = TypeVar("EventType")
 Listener = Callable[..., Any]
@@ -21,10 +22,10 @@ class EventListenerController(Generic[EventType]):
     def __init__(self):
         self._event_listeners = defaultdict(set)
 
-    def get_listeners(self, event: EventType) -> Set[Listener]:
+    def get_listeners(self, event: EventType) -> set[Listener]:
         return self._event_listeners[event]
 
-    def get_events(self) -> Set[EventType]:
+    def get_events(self) -> set[EventType]:
         return set(self._event_listeners.keys())
 
     def add(self, listener: Listener, event: EventType):
@@ -39,22 +40,20 @@ class EventListenerController(Generic[EventType]):
         return self.remove_listener(listener, event)
 
     def remove_listener(self, listener: Listener, event: EventType):
-        try:
+        with contextlib.suppress(KeyError):
             self._event_listeners[event].remove(listener)
-        except KeyError:
-            pass
 
     def call(
-        self, event: EventType, event_args: Sequence[Any] = (), event_kwargs: Dict[str, Any] = MappingProxyType({})
-    ) -> Dict[Listener, ListenerReturn]:
+        self, event: EventType, event_args: Sequence[Any] = (), event_kwargs: Mapping[str, Any] = MappingProxyType({})
+    ) -> dict[Listener, ListenerReturn]:
         return self.call_listeners(event, event_args, event_kwargs)
 
     def call_listeners(
-        self, event: EventType, event_args: Sequence[Any] = (), event_kwargs: Dict[str, Any] = MappingProxyType({})
-    ) -> Dict[Listener, ListenerReturn]:
-        listener_return_map: Dict[Listener, Any] = {}
+        self, event: EventType, event_args: Sequence[Any] = (), event_kwargs: Mapping[str, Any] = MappingProxyType({})
+    ) -> dict[Listener, ListenerReturn]:
+        listener_return_map: dict[Listener, Any] = {}
         for listener in self._event_listeners[event]:
-            assert listener not in listener_return_map.keys()
+            assert listener not in listener_return_map
             try:
                 listener_return = listener(*event_args, **event_kwargs)
                 listener_return_map[listener] = partial(lambda x: x, listener_return)

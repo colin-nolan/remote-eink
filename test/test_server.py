@@ -1,11 +1,11 @@
 import unittest
-from threading import Thread, Semaphore
-from typing import Optional, List
+from threading import Semaphore, Thread
 
 try:
-    from get_port import find_free_port
-    from remote_eink.server import start
     import requests
+    from get_port import find_free_port
+
+    from remote_eink.server import start
 
     WEBSERVER_INSTALLED = False
 except ImportError:
@@ -68,7 +68,7 @@ class TestRun(AppTestBase):
         display_controller = create_dummy_display_controller()
         app = create_app([display_controller])
         server = start(app, interface=_TEST_INTERFACE, port=self.port)
-        exceptions: List[Optional[Exception]] = []
+        exceptions: list[Exception | None] = []
         completed_semaphore = Semaphore(0)
 
         def do_request():

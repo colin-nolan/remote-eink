@@ -3,10 +3,10 @@ from io import BytesIO
 from uuid import uuid4
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
-from remote_eink.images import ImageType, FunctionBasedImage, DataBasedImage
+from remote_eink.images import DataBasedImage, ImageType
 from test._common import create_image
-from test.api.display.image._common import BaseTestDisplayImage, create_image_upload_content
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.api.display.image._common import BaseTestDisplayImage
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
 
 class TestDisplayImageData(BaseTestDisplayImage):

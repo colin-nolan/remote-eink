@@ -1,13 +1,13 @@
 import unittest
-from abc import abstractmethod, ABCMeta
-from typing import TypeVar, Generic
+from abc import ABCMeta, abstractmethod
+from typing import Generic, TypeVar
 
 from remote_eink.images import FunctionBasedImage
 from remote_eink.storage.image.base import (
-    ImageStore,
     ImageAlreadyExistsError,
+    ImageStore,
 )
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
 _ImageStoreType = TypeVar("_ImageStoreType", bound=ImageStore)
 

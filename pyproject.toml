@@ -35,15 +35,34 @@ requests = { version = "^2.34.2", optional = true }
 webserver = ["cheroot", "requests"]
 
 [tool.poetry.group.dev.dependencies]
-black = "^26.10.1"
 coverage = "^7.18.0"
 Flask-Testing = "^0.8.1"
 get-port = "^0.0.5"
 requests-toolbelt = "^1.0.0"
+ruff = "^0.17.6"
+pyright = {extras = ["nodejs"], version = "^1.1.414"}
 
 [build-system]
 requires = ["poetry-core>=2.5.0,<3.0.0"]
 build-backend = "poetry.core.masonry.api"
 
-[tool.black]
+[tool.ruff]
 line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "N", "SIM", "UP"]
+
+# Keep public OpenAPI arguments and unittest lifecycle hooks in their required spelling.
+[tool.ruff.lint.pep8-naming]
+ignore-names = ["displayId", "imageId", "imageTransformerId", "setUp", "tearDown"]
+
+[tool.pyright]
+include = ["src"]
+# PaperTTY is an optional hardware integration without installed dependencies
+exclude = ["src/remote_eink/drivers/papertty.py"]
+pythonVersion = "3.15"
+
+[tool.coverage.run]
+branch = true
+source = ["remote_eink"]
+parallel = true

@@ -1,12 +1,12 @@
-from typing import Optional, Sequence
+from collections.abc import Sequence
 from uuid import uuid4
 
-from remote_eink.controllers.base import ListenableDisplayController, ImageNotFoundError
-from remote_eink.drivers.base import ListenableDisplayDriver, DisplayDriver
+from remote_eink.controllers.base import ImageNotFoundError, ListenableDisplayController
+from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image
-from remote_eink.storage.image.base import ListenableImageStore, ImageStore
-from remote_eink.transformers import ImageTransformerSequence, ImageTransformer, DEFAULT_TRANSFORMERS
+from remote_eink.storage.image.base import ImageStore, ListenableImageStore
+from remote_eink.transformers import DEFAULT_TRANSFORMERS, ImageTransformer, ImageTransformerSequence
 from remote_eink.transformers.sequence import SimpleImageTransformerSequence
 
 
@@ -24,7 +24,7 @@ class SimpleDisplayController(ListenableDisplayController):
         return self._identifier
 
     @property
-    def current_image(self) -> Optional[Image]:
+    def current_image(self) -> Image | None:
         # The reason why we don't return `self._driver.image` is that the device may be displaying a transformation of
         # the image
         return self._current_image
@@ -49,7 +49,7 @@ class SimpleDisplayController(ListenableDisplayController):
         self,
         driver: DisplayDriver,
         image_store: ImageStore,
-        identifier: Optional[str] = None,
+        identifier: str | None = None,
         image_transformers: Sequence[ImageTransformer] = DEFAULT_TRANSFORMERS,
     ):
         """

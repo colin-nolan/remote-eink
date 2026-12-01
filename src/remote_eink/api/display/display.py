@@ -1,15 +1,15 @@
+from collections.abc import Iterable
 from http import HTTPStatus
-from typing import Iterable
 
 from marshmallow import Schema, fields
 
+from remote_eink import app_data
 from remote_eink.api.display._common import (
     ImageSchema,
-    to_target_process,
     RemoteThreadDisplayController,
     handle_display_controller_not_found_response,
+    to_target_process,
 )
-from remote_eink import app_data
 
 
 def search():

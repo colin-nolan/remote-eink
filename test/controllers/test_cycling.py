@@ -1,16 +1,15 @@
 import unittest
 from threading import Semaphore
 from time import sleep
-from typing import Optional
 
-from remote_eink.controllers.cycling import CyclableDisplayController, AutoCyclingDisplayController
+from remote_eink.controllers.cycling import AutoCyclingDisplayController, CyclableDisplayController
 from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.images import Image
 from remote_eink.storage.image.base import ImageStore
 from remote_eink.storage.image.memory import InMemoryImageStore
 from test.controllers._common import AbstractTest
 from test.drivers._common import DummyBaseDisplayDriver
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
 
 class TestCyclableDisplayController(AbstractTest.TestDisplayController[CyclableDisplayController]):
@@ -19,7 +18,7 @@ class TestCyclableDisplayController(AbstractTest.TestDisplayController[CyclableD
     """
 
     def create_display_controller(
-        self, image_store: Optional[ImageStore] = None, *args, **kwargs
+        self, image_store: ImageStore | None = None, *args, **kwargs
     ) -> CyclableDisplayController:
         return CyclableDisplayController(
             DummyBaseDisplayDriver(), image_store if image_store is not None else InMemoryImageStore()
@@ -87,13 +86,13 @@ class TestAutoCyclingDisplayController(AbstractTest.TestDisplayController[AutoCy
         super().tearDown()
 
     def create_display_controller(
-        self, image_store: Optional[ImageStore] = None, **kwargs
+        self, image_store: ImageStore | None = None, **kwargs
     ) -> AutoCyclingDisplayController:
         display_controller = AutoCyclingDisplayController(
             DummyBaseDisplayDriver(),
             image_store if image_store is not None else InMemoryImageStore(),
             cycle_image_after_seconds=0.001,
-            **kwargs
+            **kwargs,
         )
         self._display_controllers.append(display_controller)
         return display_controller

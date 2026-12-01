@@ -11,19 +11,33 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
         with:
-          ref: ${{ github.head_ref }}
+          python-version: "3.15"
 
-      - name: Build tester
-        run: cicd/jobs/setup/build-tester.sh
+      - name: Set up Just
+        uses: extractions/setup-just@v4
 
-      - name: Run Python style checks
-        run: cicd/jobs/test/run-python-style-check.sh
+      - name: Install Poetry
+        run: pipx install poetry
 
-      - name: Run Python tests
-        run: cicd/jobs/test/run-python-tests.sh
+      - name: Install dependencies
+        run: just setup
+
+      - name: Check formatting, lint, and types
+        run: just check true
+
+      - name: Run tests
+        run: just test
+
+      - name: Build package
+        run: just build
 
       - name: Upload coverage to Codecov
-        run: cicd/jobs/test/run-upload-codecov.sh
-        env:
-          CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+        uses: codecov/codecov-action@v7
+        with:
+          files: coverage.xml
+          fail_ci_if_error: true
+          token: ${{ secrets.CODECOV_TOKEN }}

@@ -1,13 +1,14 @@
 import unittest
 from abc import ABCMeta, abstractmethod
+from collections.abc import Sequence
 from threading import Semaphore
-from typing import Sequence, TypeVar, Generic
+from typing import Generic, TypeVar
 
 from remote_eink.transformers.base import (
     ImageTransformer,
     InvalidPositionError,
 )
-from remote_eink.transformers.sequence import SimpleImageTransformerSequence, ImageTransformerSequence
+from remote_eink.transformers.sequence import ImageTransformerSequence, SimpleImageTransformerSequence
 from remote_eink.transformers.simple import SimpleImageTransformer
 
 ImageTransformerSequenceType = TypeVar("ImageTransformerSequenceType", bound=ImageTransformerSequence)

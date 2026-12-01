@@ -1,8 +1,9 @@
 import logging
 import traceback
+from collections.abc import Callable
 from multiprocessing import get_context
 from multiprocessing.connection import Connection, Pipe
-from typing import Any, Callable
+from typing import Any
 
 import cloudpickle
 

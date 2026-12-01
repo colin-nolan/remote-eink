@@ -3,9 +3,9 @@ from abc import abstractmethod
 from typing import Generic, TypeVar
 from unittest.mock import MagicMock
 
-from remote_eink.drivers.base import DisplayDriver, BaseDisplayDriver, ListenableDisplayDriver
+from remote_eink.drivers.base import BaseDisplayDriver, DisplayDriver, ListenableDisplayDriver
 from test.drivers._common import DummyBaseDisplayDriver
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
 DisplayDriverType = TypeVar("DisplayDriverType", bound=DisplayDriver)
 BaseDisplayDriverType = TypeVar("BaseDisplayDriverType", bound=BaseDisplayDriver)

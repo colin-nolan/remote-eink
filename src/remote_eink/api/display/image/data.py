@@ -1,15 +1,15 @@
 from http import HTTPStatus
 from io import BytesIO
 
-from flask import make_response, send_file, request, Response
+from flask import Response, make_response, request, send_file
 
-from remote_eink.api.display import handle_display_controller_not_found_response
 from remote_eink.api.display._common import (
-    ImageTypeToMimeTypes,
     CONTENT_TYPE_HEADER,
+    ImageTypeToMimeTypes,
     RemoteThreadImageStore,
+    handle_display_controller_not_found_response,
 )
-from remote_eink.api.display.image import put_image
+from remote_eink.api.display.image._common import put_image
 
 
 @handle_display_controller_not_found_response

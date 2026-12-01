@@ -1,7 +1,7 @@
 import unittest
 
 from remote_eink.storage.image.memory import InMemoryImageStore
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 from test.storage.image._common import AbstractTest
 
 

@@ -2,15 +2,15 @@ import unittest
 from abc import ABCMeta, abstractmethod
 from functools import partial
 from threading import Semaphore
-from typing import Generic, Optional, TypeVar
+from typing import Generic, TypeVar
 from unittest.mock import MagicMock
 
 from remote_eink.controllers.base import DisplayController
 from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.images import Image
 from remote_eink.storage.image.base import ImageStore
-from test.storage._common import WHITE_IMAGE, BLACK_IMAGE
 from remote_eink.transformers.simple import SimpleImageTransformer
+from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
 DisplayControllerType = TypeVar("DisplayControllerType", bound=DisplayController)
 
@@ -27,7 +27,7 @@ class AbstractTest:
 
         @abstractmethod
         def create_display_controller(
-            self, image_store: Optional[ImageStore] = None, *args, **kwargs
+            self, image_store: ImageStore | None = None, *args, **kwargs
         ) -> DisplayControllerType:
             """
             Creates display controller to test.

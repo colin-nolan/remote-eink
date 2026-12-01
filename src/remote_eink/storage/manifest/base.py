@@ -1,8 +1,7 @@
 from abc import ABCMeta, abstractmethod
-from dataclasses import dataclass, field
-from typing import List, Optional, Dict
+from dataclasses import dataclass
 
-from remote_eink.images import ImageType, ImageMetadata
+from remote_eink.images import ImageMetadata, ImageType
 
 
 class ManifestAlreadyExistsError(ValueError):
@@ -35,7 +34,7 @@ class Manifest(metaclass=ABCMeta):
     """
 
     @abstractmethod
-    def get_by_image_id(self, image_id: str) -> Optional[ManifestRecord]:
+    def get_by_image_id(self, image_id: str) -> ManifestRecord | None:
         """
         Gets manifest record for image with the given ID.
         :param image_id: image ID
@@ -43,7 +42,7 @@ class Manifest(metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def get_by_storage_location(self, storage_location: str) -> Optional[ManifestRecord]:
+    def get_by_storage_location(self, storage_location: str) -> ManifestRecord | None:
         """
         Gets manifest record for the image at the given storage location.
         :param storage_location: location image is stored
@@ -51,7 +50,7 @@ class Manifest(metaclass=ABCMeta):
         """
 
     @abstractmethod
-    def list(self) -> List[ManifestRecord]:
+    def list(self) -> list[ManifestRecord]:
         """
         Lists all the records in the manifest.
         :return: all records

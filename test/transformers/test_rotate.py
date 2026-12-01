@@ -1,21 +1,21 @@
 import itertools
+import math
 import unittest
 from abc import ABCMeta
 from io import BytesIO
-from typing import Tuple, TypeVar, Generic
+from typing import Generic, TypeVar
 
-import math
 from PIL import Image as PilImage
 
-from remote_eink.images import Image, FunctionBasedImage
+from remote_eink.images import FunctionBasedImage, Image
+from remote_eink.transformers.rotate import (
+    ROTATION_METADATA_KEY,
+    ImageRotationAwareRotateImageTransformer,
+    RotateConfigurationParameter,
+    RotateImageTransformer,
+)
 from test.storage._common import WHITE_IMAGE
 from test.transformers.test_base import AbstractTest
-from remote_eink.transformers.rotate import (
-    RotateImageTransformer,
-    RotateConfigurationParameter,
-    ImageRotationAwareRotateImageTransformer,
-    ROTATION_METADATA_KEY,
-)
 
 EXAMPLE_ANGLE = 10
 EXAMPLE_EXPAND = False
@@ -24,7 +24,7 @@ EXAMPLE_FILL_COLOR = "silver"
 RotatingImageTransformerType = TypeVar("RotatingImageTransformerType", bound=RotateImageTransformer)
 
 
-def _get_size(image: Image) -> Tuple[int, int]:
+def _get_size(image: Image) -> tuple[int, int]:
     """
     Gets size of the given image.
     :param image: image to get size of
@@ -33,7 +33,7 @@ def _get_size(image: Image) -> Tuple[int, int]:
     return PilImage.open(BytesIO(image.data)).size
 
 
-def _calculate_new_size(image_size: Tuple[int, int], angle: float) -> Tuple[int, int]:
+def _calculate_new_size(image_size: tuple[int, int], angle: float) -> tuple[int, int]:
     """
     Calculates horizontal and vertical size of an image of the given size after it has been rotated by the given
     angle.

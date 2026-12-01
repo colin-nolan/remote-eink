@@ -1,10 +1,10 @@
-from typing import Optional, List
+from typing import Any, cast
 
-from marshmallow import post_load, fields, Schema
+from marshmallow import Schema, fields, post_load
 from tinydb import Query, TinyDB
 
-from remote_eink.images import ImageType, ImageMetadata
-from remote_eink.storage.manifest.base import Manifest, ManifestRecord, ManifestAlreadyExistsError
+from remote_eink.images import ImageMetadata, ImageType
+from remote_eink.storage.manifest.base import Manifest, ManifestAlreadyExistsError, ManifestRecord
 
 
 class _ManifestRecordSchema(Schema):
@@ -40,33 +40,33 @@ class TinyDbManifest(Manifest):
         """
         self._database_location = database_location
 
-    def get_by_image_id(self, image_id: str) -> Optional[ManifestRecord]:
+    def get_by_image_id(self, image_id: str) -> ManifestRecord | None:
         with self._get_database_connection() as database:
             record = database.search(Query().id == image_id)
             if len(record) == 0:
                 return None
             assert len(record) == 1
-            return TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0])
+            return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
 
-    def get_by_storage_location(self, storage_location: str) -> Optional[ManifestRecord]:
+    def get_by_storage_location(self, storage_location: str) -> ManifestRecord | None:
         with self._get_database_connection() as database:
             record = database.search(Query().storage_location == storage_location)
             if len(record) == 0:
                 return None
             assert len(record) == 1
-            return TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0])
+            return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
 
-    def list(self) -> List[ManifestRecord]:
+    def list(self) -> list[ManifestRecord]:
         with self._get_database_connection() as database:
             records = database.all()
-            return TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(records, many=True)
+            return cast(list[ManifestRecord], TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(records, many=True))
 
     def add(self, image_id: str, image_type: ImageType, image_metadata: ImageMetadata, storage_location: str):
         if self.get_by_image_id(image_id):
             raise ManifestAlreadyExistsError(image_id)
         assert storage_location is not None
         manifest_record = ManifestRecord(image_id, image_type, image_metadata, storage_location)
-        manifest_record_as_json = TinyDbManifest._MANIFEST_RECORD_SCHEMA.dump(manifest_record)
+        manifest_record_as_json = cast(dict[str, Any], TinyDbManifest._MANIFEST_RECORD_SCHEMA.dump(manifest_record))
         with self._get_database_connection() as database:
             database.insert(manifest_record_as_json)
 

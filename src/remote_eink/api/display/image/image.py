@@ -3,7 +3,7 @@ from http import HTTPStatus
 from io import BytesIO
 from uuid import uuid4
 
-from flask import request, Response, make_response
+from flask import Response, make_response, request
 from requests_toolbelt import MultipartEncoder
 
 from remote_eink.api.display._common import (
@@ -52,7 +52,7 @@ def put(imageId: str, displayId: str, **kwargs) -> Response:
         data = kwargs["data"]
     except KeyError:
         return make_response(
-            f"No data supplied",
+            "No data supplied",
             HTTPStatus.BAD_REQUEST,
         )
 

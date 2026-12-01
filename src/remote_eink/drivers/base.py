@@ -1,6 +1,5 @@
 from abc import ABCMeta, abstractmethod
-from enum import auto, unique, Enum
-from typing import Optional
+from enum import Enum, auto, unique
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image
@@ -21,7 +20,7 @@ class DisplayDriver(metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def image(self) -> Optional[Image]:
+    def image(self) -> Image | None:
         """
         Gets the image that the device is displaying.
         :return: the image being display or `None` if no image displayed
@@ -29,7 +28,7 @@ class DisplayDriver(metaclass=ABCMeta):
 
     @image.setter
     @abstractmethod
-    def image(self, image: Optional[Image]):
+    def image(self, image: Image | None):
         """
         Sets the image that the device is displaying.
         """
@@ -52,7 +51,7 @@ class DisplayDriver(metaclass=ABCMeta):
         """
         self.display(None)
 
-    def display(self, image: Optional[Image]):
+    def display(self, image: Image | None):
         """
         Display the given image (alternative to `self.image = image`).
         :param image: the image to display
@@ -72,11 +71,11 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         return self._sleeping
 
     @property
-    def image(self) -> Optional[Image]:
+    def image(self) -> Image | None:
         return self._image
 
     @image.setter
-    def image(self, image: Optional[Image]):
+    def image(self, image: Image | None):
         if self.image != image:
             if self.sleeping:
                 self.wake()
@@ -86,7 +85,7 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
                 self._clear()
             self._image = image
 
-    def __init__(self, sleeping: bool = False, image: Optional[Image] = None):
+    def __init__(self, sleeping: bool = False, image: Image | None = None):
         """
         Constructor.
         :param sleeping: whether the device is currently sleeping.
@@ -153,11 +152,11 @@ class ListenableDisplayDriver(DisplayDriver):
         return self._display_driver.sleeping
 
     @property
-    def image(self) -> Optional[Image]:
+    def image(self) -> Image | None:
         return self._display_driver.image
 
     @image.setter
-    def image(self, image: Optional[Image]):
+    def image(self, image: Image | None):
         self._display_driver.display(image)
         self.event_listeners.call_listeners(ListenableDisplayDriver.Event.DISPLAY, [image])
 

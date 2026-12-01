@@ -56,8 +56,12 @@ class TestEventListenerController(unittest.TestCase):
             self.assertFalse(listener.called)
 
     def test_listener_return_values(self):
-        listener_1 = lambda: 42
-        listener_2 = lambda: 84
+        def listener_1():
+            return 42
+
+        def listener_2():
+            return 84
+
         self.event_listeners.add_listener(listener_1, 0)
         self.event_listeners.add_listener(listener_2, 0)
         returns = self.event_listeners.call_listeners(0)

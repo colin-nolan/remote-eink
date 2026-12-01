@@ -3,14 +3,12 @@ from http import HTTPStatus
 from io import BytesIO
 
 from requests_toolbelt import MultipartDecoder
-from requests_toolbelt.multipart import decoder
-from requests_toolbelt.multipart.decoder import BodyPart
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import FunctionBasedImage, ImageType
+from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 from test._common import create_image, set_content_type_header
 from test.api.display.image._common import BaseTestDisplayImage, create_image_upload_content
-from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 
 
 class TestDisplayImage(BaseTestDisplayImage):
@@ -29,7 +27,7 @@ class TestDisplayImage(BaseTestDisplayImage):
                 )
 
     def test_list_when_display_does_not_exist(self):
-        result = self.client.get(f"/display/does-not-exist/image")
+        result = self.client.get("/display/does-not-exist/image")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
     def test_get(self):
@@ -138,5 +136,5 @@ class TestDisplayImage(BaseTestDisplayImage):
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
     def test_delete_image_display_does_not_exist(self):
-        result = self.client.delete(f"/display/does-not-exist/image/does-not-exist")
+        result = self.client.delete("/display/does-not-exist/image/does-not-exist")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
