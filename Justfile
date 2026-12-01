@@ -16,11 +16,9 @@ check fail="false":
     just lint "{{ fail }}"
     just typecheck
 
-# Install runtime and development dependencies, including server integration tests.
 setup:
     poetry sync -E webserver
 
-# Run the suite and produce terminal and Codecov reports.
 test:
     poetry run coverage erase
     poetry run coverage run -m unittest discover -v -s test -t .

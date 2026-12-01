@@ -60,7 +60,6 @@ ignore-names = ["displayId", "imageId", "imageTransformerId", "setUp", "tearDown
 include = ["src"]
 # PaperTTY is an optional hardware integration without installed dependencies
 exclude = ["src/remote_eink/drivers/papertty.py"]
-pythonVersion = "3.15"
 
 [tool.coverage.run]
 branch = true
