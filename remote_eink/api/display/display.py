@@ -9,7 +9,7 @@ from remote_eink.api.display._common import (
     RemoteThreadDisplayController,
     handle_display_controller_not_found_response,
 )
-from remote_eink.app_data import apps_data
+from remote_eink import app_data
 
 
 def search():
@@ -29,8 +29,8 @@ def _get_display_controller_ids(app_id: str) -> Iterable[str]:
     :param app_id: injected from `to_target_process`
     :return: iterable of IDs
     """
-    app_data = apps_data[app_id]
-    return tuple(app_data.display_controllers.keys())
+    data = app_data.apps_data[app_id]
+    return tuple(data.display_controllers.keys())
 
 
 class _DisplayControllerSchema(Schema):

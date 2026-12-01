@@ -1,9 +1,10 @@
 import logging
 import traceback
-from multiprocessing import Lock
+from multiprocessing import get_context
+from multiprocessing.connection import Connection, Pipe
 from typing import Any, Callable
 
-from multiprocessing_on_dill.connection import Connection, Pipe
+import cloudpickle
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ class RequestReceiver:
         Runs the receiver. Will exit when `RUN_POISON` is received as a message.
         """
         while True:
-            received = self._connection.recv()
+            received = cloudpickle.loads(self._connection.recv_bytes())
             if received == RequestReceiver.RUN_POISON:
                 return
 
@@ -39,7 +40,7 @@ class RequestReceiver:
                 result = e
                 traceback.print_exc()
                 raised = True
-            self._connection.send((result, raised))
+            self._connection.send_bytes(cloudpickle.dumps((result, raised)))
 
 
 class RequestSender:
@@ -53,7 +54,7 @@ class RequestSender:
         :param connection: multiprocessor connection
         """
         self._connection = connection
-        self._lock = Lock()
+        self._lock = get_context("spawn").Lock()
 
     def communicate(self, callable: Callable, *args, **kwargs) -> Any:
         """
@@ -65,8 +66,8 @@ class RequestSender:
         """
         with self._lock:
             logger.debug(callable, args, kwargs)
-            self._connection.send((callable, args, kwargs))
-            result, raised = self._connection.recv()
+            self._connection.send_bytes(cloudpickle.dumps((callable, args, kwargs)))
+            result, raised = cloudpickle.loads(self._connection.recv_bytes())
             if raised:
                 raise result
             return result
@@ -76,7 +77,7 @@ class RequestSender:
         Stop the connected receiver.
         """
         with self._lock:
-            self._connection.send(RequestReceiver.RUN_POISON)
+            self._connection.send_bytes(cloudpickle.dumps(RequestReceiver.RUN_POISON))
 
 
 class CommunicationPipe:

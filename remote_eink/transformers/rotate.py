@@ -14,7 +14,6 @@ _logger = logging.getLogger(__name__)
 
 from PIL import Image as PilImage
 
-
 ROTATION_METADATA_KEY = "rotation"
 
 

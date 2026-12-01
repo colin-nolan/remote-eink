@@ -4,8 +4,9 @@ from typing import Optional, Dict, Callable, Any
 from uuid import uuid4
 
 from flask_testing import TestCase
-from multiprocessing_on_dill.connection import Pipe
-from multiprocessing_on_dill.context import Process
+import cloudpickle
+from multiprocessing.connection import Pipe
+from multiprocessing import get_context
 
 from remote_eink.api.display._common import CONTENT_TYPE_HEADER, ImageTypeToMimeTypes
 from remote_eink.app import create_app, destroy_app, get_app_data
@@ -109,26 +110,44 @@ class AppTestBase(TestCase, metaclass=ABCMeta):
 
 def run_in_different_process(callable: Callable, *args, **kwargs) -> Any:
     """
-    Runs the given callable and arguments/keyword arguments in a different process and resturn the result.
+    Runs the given callable and arguments/keyword arguments in a different process and return the result.
     :param callable: callable to run
     :return: result from callable (moved over Pipe)
     """
     parent, child = Pipe()
 
-    def wrapped():
-        nonlocal child, callable, args, kwargs
+    payload = cloudpickle.dumps((callable, args, kwargs))
+    process = get_context("spawn").Process(target=_run_in_child_process, args=(child, payload))
+    process.start()
+    child.close()
+    try:
+        if not parent.poll(45):
+            raise TimeoutError(f"Timed out waiting for child process: {callable}")
+        raised, value = cloudpickle.loads(parent.recv_bytes())
+        process.join(timeout=15)
+        if process.exitcode != 0:
+            raise RuntimeError(
+                f"Process exited with non-zero error code {process.exitcode}: {callable}, {args}, {kwargs}"
+            )
+        if raised:
+            raise value
+        return value
+    finally:
+        parent.close()
+        if process.is_alive():
+            process.terminate()
+            process.join(timeout=15)
+        process.close()
+
+
+def _run_in_child_process(connection, payload: bytes):
+    """Execute a cloudpickle payload in a fresh interpreter."""
+    try:
+        callable, args, kwargs = cloudpickle.loads(payload)
         try:
             raised, value = False, callable(*args, **kwargs)
         except Exception as e:
             raised, value = True, e
-        child.send((raised, value))
-
-    process = Process(target=wrapped)
-    process.start()
-    raised, value = parent.recv()
-    if raised:
-        raise value
-    process.join(timeout=15)
-    if process.exitcode != 0:
-        raise RuntimeError(f"Process exited with non-zero error code {process.exitcode}: {callable}, {args}, {kwargs}")
-    return value
+        connection.send_bytes(cloudpickle.dumps((raised, value)))
+    finally:
+        connection.close()

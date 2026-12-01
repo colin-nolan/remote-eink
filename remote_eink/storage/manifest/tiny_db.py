@@ -1,7 +1,6 @@
 from typing import Optional, List
 
 from marshmallow import post_load, fields, Schema
-from marshmallow_enum import EnumField
 from tinydb import Query, TinyDB
 
 from remote_eink.images import ImageType, ImageMetadata
@@ -14,7 +13,7 @@ class _ManifestRecordSchema(Schema):
     """
 
     identifier = fields.Str(data_key="id")
-    image_type = EnumField(ImageType)
+    image_type = fields.Enum(ImageType)
     metadata = fields.Dict()
     storage_location = fields.Str()
 

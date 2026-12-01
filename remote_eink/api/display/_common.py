@@ -7,7 +7,7 @@ from marshmallow import Schema, fields
 from more_itertools import flatten
 
 from remote_eink.app import APP_ID_PROPERTY
-from remote_eink.app_data import apps_data
+from remote_eink import app_data
 from remote_eink.controllers.base import DisplayController
 from remote_eink.drivers.base import DisplayDriver
 from remote_eink.images import ImageType, Image
@@ -81,8 +81,8 @@ def _on_target_process(callable: Callable, *args, **kwargs) -> Any:
     with current_app.app_context():
         app_id = current_app.config[APP_ID_PROPERTY]
 
-    app_data = apps_data[app_id]
-    communication_pipe = app_data.communication_pipe
+    data = app_data.apps_data[app_id]
+    communication_pipe = data.communication_pipe
 
     return communication_pipe.sender.communicate(callable, *args, **kwargs)
 
@@ -103,7 +103,7 @@ def _display_id_handler(wrappable: Callable) -> Callable:
                 "Expected `app_id` data (is the annotation placed _after_ `to_target_process`?)"
             ) from e
         try:
-            display_controller = apps_data[app_id].display_controllers[displayId]
+            display_controller = app_data.apps_data[app_id].display_controllers[displayId]
             if not isinstance(display_controller, DisplayController):
                 raise AssertionError("Unexpected type of display controller")
         except KeyError:
