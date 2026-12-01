@@ -1535,4 +1535,4 @@ webserver = ["cheroot", "requests"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.16"
-content-hash = "b74ff894fb2eae3c059ec87c9ca878650097f1e81e3bec73ded2035325918234"
+content-hash = "fec7b4292b013b954e440739484b4227379d24eff2be1d8d5ec36ef83d3bb573"

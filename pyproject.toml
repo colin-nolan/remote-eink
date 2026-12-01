@@ -1,46 +1,49 @@
-[tool.poetry]
+[project]
 name = "remote_eink"
 version = "1.0.0"
 description = ""
-license = "AGPLv3.0"
+license = "AGPL-3.0-only"
+license-files = ["LICENSE"]
 authors = [
-    "Colin Nolan <cn580@alumni.york.ac.uk>"
+    { name = "Colin Nolan", email = "cn580@alumni.york.ac.uk" },
 ]
 readme = "README.md"
+requires-python = ">=3.11,<3.16"
+dependencies = [
+    "a2wsgi>=1.10.10,<2.0.0",
+    "apscheduler>=3.11.3,<4.0.0",
+    "connexion[flask,swagger-ui]>=3.3.0,<4.0.0",
+    "Flask>=3.1.3,<4.0.0",
+    "flask-cors>=6.0.5,<7.0.0",
+    "marshmallow>=4.4.0,<5.0.0",
+    "more-itertools>=11.2.1,<12.0.0",
+    "cloudpickle>=3.1.3,<4.0.0",
+    "Pillow>=13.0.0,<14.0.0",
+    "PyYAML>=6.0.4,<7.0.0",
+    "requests-toolbelt>=1.0.0,<2.0.0",
+    "tinydb>=4.9.0,<5.0.0",
+]
+
+[project.optional-dependencies]
+webserver = [
+    "cheroot>=11.1.2,<12.0.0",
+    "requests>=2.34.2,<3.0.0",
+]
+# Optional PaperTTY e-ink controller (has updated dependencies compared with upstream).
+# papertty = ["papertty @ git+https://github.com/colin-nolan/PaperTTY.git@0.1.8"]
+
+[dependency-groups]
+dev = [
+    "coverage>=7.18.0,<8.0.0",
+    "Flask-Testing>=0.8.1,<0.9.0",
+    "get-port>=0.0.5,<0.0.6",
+    "requests-toolbelt>=1.0.0,<2.0.0",
+    "ruff>=0.17.6,<0.18.0",
+    "pyright[nodejs]>=1.1.414,<2.0.0",
+]
+
+[tool.poetry]
 packages = [{ include = "remote_eink", from = "src" }]
-include = ["LICENSE"]
-
-[tool.poetry.dependencies]
-a2wsgi = "^1.10.10"
-apscheduler = "^3.11.3"
-connexion = { version = "^3.3.0", extras = ["flask", "swagger-ui"] }
-Flask = "^3.1.3"
-flask-cors = "^6.0.5"
-marshmallow = "^4.4.0"
-more-itertools = "^11.2.1"
-cloudpickle = "^3.1.3"
-Pillow = "^13.0.0"
-python = ">=3.11,<3.16"
-PyYAML = "^6.0.4"
-requests-toolbelt = "^1.0.0"
-tinydb = "^4.9.0"
-# Optional production web-server
-cheroot = { version = "^11.1.2", optional = true }
-requests = { version = "^2.34.2", optional = true }
-# Optional PaperTTY e-ink controller
-#papertty = { git = "https://github.com/colin-nolan/PaperTTY.git", tag = "0.1.8", optional = true }  # Has updated dependencies to upstream
-
-[tool.poetry.extras]
-#papertty = ["papertty"]
-webserver = ["cheroot", "requests"]
-
-[tool.poetry.group.dev.dependencies]
-coverage = "^7.18.0"
-Flask-Testing = "^0.8.1"
-get-port = "^0.0.5"
-requests-toolbelt = "^1.0.0"
-ruff = "^0.17.6"
-pyright = {extras = ["nodejs"], version = "^1.1.414"}
 
 [build-system]
 requires = ["poetry-core>=2.5.0,<3.0.0"]
