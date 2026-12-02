@@ -1,4 +1,5 @@
 from remote_eink.drivers.base import BaseDisplayDriver
+from remote_eink.images import Image
 
 
 class DummyBaseDisplayDriver(BaseDisplayDriver):
@@ -6,14 +7,21 @@ class DummyBaseDisplayDriver(BaseDisplayDriver):
     Dummy display driver.
     """
 
+    def __init__(self, sleeping: bool = False, image: Image | None = None):
+        self.operations: list[str] = []
+        self.clear_error: Exception | None = None
+        super().__init__(sleeping=sleeping, image=image)
+
     def _display(self, image_data: bytes):
-        pass
+        self.operations.append("display")
 
     def _clear(self):
-        pass
+        self.operations.append("clear")
+        if self.clear_error is not None:
+            raise self.clear_error
 
     def _sleep(self):
-        pass
+        self.operations.append("sleep")
 
     def _wake(self):
-        pass
+        self.operations.append("wake")

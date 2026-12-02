@@ -79,6 +79,35 @@ class TestBaseDisplayDriver(AbstractTest.TestDisplayDriver[BaseDisplayDriverType
         display_driver = DummyBaseDisplayDriver(image=WHITE_IMAGE)
         self.assertEqual(WHITE_IMAGE, display_driver.image)
 
+    def test_clear_calls_hardware_once(self):
+        for image in (None, WHITE_IMAGE):
+            with self.subTest(image=image):
+                display_driver = DummyBaseDisplayDriver(image=image)
+                display_driver.operations.clear()
+                display_driver.clear()
+                self.assertEqual(["clear"], display_driver.operations)
+                self.assertIsNone(display_driver.image)
+
+    def test_clear_wakes_before_clearing(self):
+        for image in (None, WHITE_IMAGE):
+            with self.subTest(image=image):
+                display_driver = DummyBaseDisplayDriver(image=image)
+                display_driver.sleep()
+                display_driver.operations.clear()
+                display_driver.clear()
+                self.assertEqual(["wake", "clear"], display_driver.operations)
+                self.assertFalse(display_driver.sleeping)
+                self.assertIsNone(display_driver.image)
+
+    def test_clear_failure_preserves_image(self):
+        display_driver = DummyBaseDisplayDriver(image=WHITE_IMAGE)
+        display_driver.operations.clear()
+        display_driver.clear_error = RuntimeError("Clear failed")
+        with self.assertRaisesRegex(RuntimeError, "Clear failed"):
+            display_driver.clear()
+        self.assertEqual(["clear"], display_driver.operations)
+        self.assertEqual(WHITE_IMAGE, display_driver.image)
+
 
 class TestListenableDisplayDriver(AbstractTest.TestDisplayDriver[ListenableDisplayDriver], unittest.TestCase):
     """

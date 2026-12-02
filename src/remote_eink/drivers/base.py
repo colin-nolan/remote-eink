@@ -96,8 +96,10 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         self.image = image
 
     def clear(self):
+        if self.sleeping:
+            self.wake()
         self._clear()
-        super().clear()
+        self._image = None
 
     def sleep(self):
         if not self.sleeping:
