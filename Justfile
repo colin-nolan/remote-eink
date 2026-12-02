@@ -28,3 +28,11 @@ test:
 
 build:
     poetry build
+
+docs:
+    npx --yes @redocly/cli@2.86.0 lint src/remote_eink/openapi.yml --extends=spec
+    mkdir -p site
+    npx --yes @redocly/cli@2.86.0 bundle src/remote_eink/openapi.yml --output=site/openapi.json
+    printf 'window.openapi = ' > site/openapi.js
+    cat site/openapi.json >> site/openapi.js
+    cp docs/index.html scripts/swagger-initializer.js site/

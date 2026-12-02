@@ -5,6 +5,14 @@ info:
   version: 1.0.0
   title: Image Display Service
 
+servers:
+  - url: "{serverUrl}"
+    description: Remote eInk server
+    variables:
+      serverUrl:
+        default: http://localhost:8080
+        description: Base URL of your remote eInk server
+
 paths:
   /display:
     get:
@@ -150,7 +158,6 @@ paths:
         content:
           multipart/form-data:
             schema:
-              type: object
               $ref: "#/components/schemas/Image"
             encoding:
               metadata:
@@ -180,7 +187,6 @@ paths:
           content:
             multipart/form-data:
               schema:
-                type: object
                 $ref: "#/components/schemas/Image"
               encoding:
                 metadata:
@@ -200,7 +206,6 @@ paths:
         content:
           multipart/form-data:
             schema:
-              type: object
               $ref: "#/components/schemas/Image"
             encoding:
               metadata:
