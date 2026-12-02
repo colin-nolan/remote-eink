@@ -19,6 +19,7 @@ dependencies = [
     "more-itertools>=11.2.1,<12.0.0",
     "cloudpickle>=3.1.3,<4.0.0",
     "Pillow>=13.0.0,<14.0.0",
+    "epdlib==1.0.0a1",
     "PyYAML>=6.0.4,<7.0.0",
     "requests-toolbelt>=1.0.0,<2.0.0",
     "tinydb>=4.9.0,<5.0.0",
@@ -29,8 +30,8 @@ webserver = [
     "cheroot>=11.1.2,<12.0.0",
     "requests>=2.34.2,<3.0.0",
 ]
-# Optional PaperTTY e-ink controller (has updated dependencies compared with upstream).
-# papertty = ["papertty @ git+https://github.com/colin-nolan/PaperTTY.git@0.1.8"]
+waveshare = ["epdlib[waveshare]==1.0.0a1"]
+it8951 = ["epdlib[it8951]==1.0.0a1"]
 
 [dependency-groups]
 dev = [
@@ -61,8 +62,6 @@ ignore-names = ["displayId", "imageId", "imageTransformerId", "setUp", "tearDown
 
 [tool.pyright]
 include = ["src"]
-# PaperTTY is an optional hardware integration without installed dependencies
-exclude = ["src/remote_eink/drivers/papertty.py"]
 
 [tool.coverage.run]
 branch = true

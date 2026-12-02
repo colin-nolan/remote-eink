@@ -501,6 +501,33 @@ files = [
 ]
 
 [[package]]
+name = "epdlib"
+version = "1.0.0a1"
+description = "Draw layouts and show them on e-paper and other frame-buffered displays"
+optional = false
+python-versions = ">=3.11"
+groups = ["main"]
+files = [
+    {file = "epdlib-1.0.0a1-py3-none-any.whl", hash = "sha256:3535659b4616f9763edaaae750d2554f404edd9b48dc786c561ab72ae0caf3fe"},
+    {file = "epdlib-1.0.0a1.tar.gz", hash = "sha256:17019ce48ffb4fabb9120cc4ccfedd9cfccd50246e8dbb6afb02fd81c5658991"},
+]
+
+[package.dependencies]
+gpiod = [
+    {version = ">=2.2", optional = true, markers = "extra == \"it8951\""},
+    {version = ">=2.2", optional = true, markers = "extra == \"waveshare\""},
+]
+pillow = ">=13.0.0"
+spidev = [
+    {version = ">=3.6", optional = true, markers = "extra == \"it8951\""},
+    {version = ">=3.6", optional = true, markers = "extra == \"waveshare\""},
+]
+
+[package.extras]
+it8951 = ["gpiod (>=2.2)", "spidev (>=3.6)"]
+waveshare = ["gpiod (>=2.2)", "spidev (>=3.6)"]
+
+[[package]]
 name = "flask"
 version = "3.1.3"
 description = "A simple framework for building complex web applications."
@@ -564,6 +591,50 @@ python-versions = "*"
 groups = ["dev"]
 files = [
     {file = "get-port-0.0.5.tar.gz", hash = "sha256:194daa34c41b54b72b5f630ce660e12f4a22116f7e76dfd4f7da0e42c820c198"},
+]
+
+[[package]]
+name = "gpiod"
+version = "2.6.0"
+description = "Python bindings for libgpiod"
+optional = true
+python-versions = ">=3.10"
+groups = ["main"]
+markers = "extra == \"waveshare\" or extra == \"it8951\""
+files = [
+    {file = "gpiod-2.6.0-cp310-cp310-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:59582a1f11243f111370bb830251a4953438fd068adf8ae41f464d0dc3f9b35e"},
+    {file = "gpiod-2.6.0-cp310-cp310-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:26f4ccd8d46a8f135ce299512ddd0283be41e5498a2594ecf6afb681933175e5"},
+    {file = "gpiod-2.6.0-cp310-cp310-musllinux_1_2_aarch64.whl", hash = "sha256:f7758c481b65e8cbe47ee33a236765f93406877e8605f506ecdd7d3191c8097b"},
+    {file = "gpiod-2.6.0-cp310-cp310-musllinux_1_2_x86_64.whl", hash = "sha256:c5c178131e362ee7cb159f947dfc138e0f008ec11f131c8e6f1ce20f8d1e359c"},
+    {file = "gpiod-2.6.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:22cb1098eb70b0dfff1f87987b10438804f98297f1928003c6a55d0493fffe29"},
+    {file = "gpiod-2.6.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:5fd474359bb328ef5eb972d7341f8294cfd656a0cc02ec368280beb097a930e0"},
+    {file = "gpiod-2.6.0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:7aeee4a60e56ac78cddcb7a96ab0d55e2f0046d0dd59a3a43d52ddd7decef0c1"},
+    {file = "gpiod-2.6.0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:69c30884b4e7a31095f66687c6d62fdb85c1962ed3d4496c2b77f64238692ae1"},
+    {file = "gpiod-2.6.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:8237134cd35b2d70e49d31b19dd106bb9846672961002c1e9f3e21f155122a1d"},
+    {file = "gpiod-2.6.0-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:81c676db34124d6321f89c41280d980acdcdac7d0b5ec1d1e4335dc4c00c6833"},
+    {file = "gpiod-2.6.0-cp312-cp312-musllinux_1_2_aarch64.whl", hash = "sha256:9ca2602b6bc0c20b99ac3a148bb3664e0f51a68d8d469844cb0a38c8cb09eadc"},
+    {file = "gpiod-2.6.0-cp312-cp312-musllinux_1_2_x86_64.whl", hash = "sha256:5c56475bb8f88654c0b0011356c85ec8402d2831e3167ccdc17a5f860f4f84e7"},
+    {file = "gpiod-2.6.0-cp313-cp313-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:816a518972875bb93fe807c2e2d9edd831af2b25bbb61f2a147ec0144774f3fe"},
+    {file = "gpiod-2.6.0-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:56796c60011335b93bd6710d4f404a73e3315f8822b5078335122b9a3cc4e47e"},
+    {file = "gpiod-2.6.0-cp313-cp313-musllinux_1_2_aarch64.whl", hash = "sha256:4dd7bcf884f288e9db6c5c59eee32bd95e2b34838868e2dc4aeb89a79d16dcea"},
+    {file = "gpiod-2.6.0-cp313-cp313-musllinux_1_2_x86_64.whl", hash = "sha256:9b9eafdccf205b1c0bbb31e1d6e322119f6580c8c0f996055ec358fac2974fad"},
+    {file = "gpiod-2.6.0-cp314-cp314-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:0c2437610e3347d902f9ef1a69cfbb16ec941bfb04fb9a55514e99b717adbaa8"},
+    {file = "gpiod-2.6.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:04b1d300cf21738255a434e3b6c43c097739e85b92731b803645d735872baa5a"},
+    {file = "gpiod-2.6.0-cp314-cp314-musllinux_1_2_aarch64.whl", hash = "sha256:d5e9d358ee5bba8a5c9b87b8a09966bf222029220098bcb96f11850457d70496"},
+    {file = "gpiod-2.6.0-cp314-cp314-musllinux_1_2_x86_64.whl", hash = "sha256:4a28f15dc570b5f764d26d7bfafa6b13b4676b1ba681316ab8f9fb257dd08a20"},
+    {file = "gpiod-2.6.0-cp314-cp314t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:b142aca31e87318ede617b70c2fa8c6b66b4fe73b1f88e56870aeabfb486e082"},
+    {file = "gpiod-2.6.0-cp314-cp314t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:bb34332f9856bba0f7d4699d00c50694ae58aeadd76de75f62514f59ad9b2051"},
+    {file = "gpiod-2.6.0-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:9a8f725a72e4b56d0aae7afd5576616e816050bc6156099f79eec1402621fb84"},
+    {file = "gpiod-2.6.0-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:f0e876efbc03d71492982bcb85dc09c4de61d30bb4739abd79afd4fd1a0d399a"},
+    {file = "gpiod-2.6.0-cp315-cp315-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7dce4198abbbbff0d16ac436e28e914e385ee11d9617b3977747e581d517f321"},
+    {file = "gpiod-2.6.0-cp315-cp315-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:ff1a956b840bbeb4cfa588ba1b04b984c9cd2d4d1eeccef8bd8bed4ebc91a6cb"},
+    {file = "gpiod-2.6.0-cp315-cp315-musllinux_1_2_aarch64.whl", hash = "sha256:26c10386a07af58fc0d6876c8514fbd8d6eacdb879a3e0b37f0ba185d3128d39"},
+    {file = "gpiod-2.6.0-cp315-cp315-musllinux_1_2_x86_64.whl", hash = "sha256:86be2105b300fa0a89903d2dd7dd8467a9adbd3da4e3f711129bad7e7bf851d6"},
+    {file = "gpiod-2.6.0-cp315-cp315t-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:dd0bd6ad024786aa6eaa3741a9febe6dae89f46aa695dbde80ed85b4dd4337bf"},
+    {file = "gpiod-2.6.0-cp315-cp315t-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:e0f537768def5491c10cff267f49aca46245d38aaee21da6a346a1bae9e97161"},
+    {file = "gpiod-2.6.0-cp315-cp315t-musllinux_1_2_aarch64.whl", hash = "sha256:0ad21da92b2715c643af2bb5785a5e3730f748c082a9328becfb6ba6bfb371cb"},
+    {file = "gpiod-2.6.0-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:ee1e29877ba8a214cdb36e3c05eb4b656ec775f36bf4c657f4aae728ff4513b2"},
+    {file = "gpiod-2.6.0.tar.gz", hash = "sha256:1076f0384c63fdb9e4438508c511378c57b4236c6b43b65ad609d0dafdfcfd7d"},
 ]
 
 [[package]]
@@ -1404,6 +1475,19 @@ files = [
 ]
 
 [[package]]
+name = "spidev"
+version = "3.8"
+description = "Python bindings for Linux SPI access through spidev"
+optional = true
+python-versions = "*"
+groups = ["main"]
+markers = "extra == \"waveshare\" or extra == \"it8951\""
+files = [
+    {file = "spidev-3.8-cp39-cp39-linux_armv7l.whl", hash = "sha256:07d0da112ca944df41f080811bb123b910df63bb38b66712289bc4fd9d682185"},
+    {file = "spidev-3.8.tar.gz", hash = "sha256:2bc02fb8c6312d519ebf1f4331067427c0921d3f77b8bcaf05189a2e8b8382c0"},
+]
+
+[[package]]
 name = "starlette"
 version = "1.10.0"
 description = "The little ASGI library that shines."
@@ -1530,9 +1614,11 @@ markupsafe = ">=2.1.1"
 watchdog = ["watchdog (>=2.3)"]
 
 [extras]
+it8951 = ["epdlib"]
+waveshare = ["epdlib"]
 webserver = ["cheroot", "requests"]
 
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.16"
-content-hash = "fec7b4292b013b954e440739484b4227379d24eff2be1d8d5ec36ef83d3bb573"
+content-hash = "d646ed5854d8edb263831363cb35a3d3bf67aeac4cb155701604620c66ef8e2d"
