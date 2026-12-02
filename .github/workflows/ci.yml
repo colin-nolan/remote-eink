@@ -1,9 +1,13 @@
 name: CI
 
 on:
-  push:
-  pull_request:
-  workflow_dispatch:
+  workflow_call:
+    secrets:
+      CODECOV_TOKEN:
+        required: false
+
+permissions:
+  contents: read
 
 jobs:
   tests:
