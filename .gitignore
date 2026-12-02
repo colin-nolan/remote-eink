@@ -265,4 +265,7 @@ dmypy.json
 .pyre/
 
 # Custom
-!remote_eink/storage/manifest
+!src/remote_eink/storage/manifest
+
+# Ruff cache
+.ruff_cache/
