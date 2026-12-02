@@ -12,21 +12,7 @@ Swagger UI provides interactive documentation for `src/remote_eink/openapi.yml`;
 GitHub Actions publishes it. Pull requests validate the schema and build the site; default-branch
 pushes deploy it to GitHub Pages. Generated files are not committed.
 
-To build locally, install Node.js 24 and Just, then run:
-
-```sh
-just docs
-```
-
-Open `site/index.html` directly in your browser; no local server is needed. The API
-definition is embedded as JavaScript. Internet access is needed to load Swagger UI
-from its CDN. Set `serverUrl` to your remote eInk server, then use
-**Try it out** to send requests. The server must be reachable from your browser and
-allow cross-origin requests from the hosted documentation. Use an HTTPS API URL
-with the hosted docs. Requests made from a local file use a `null` origin, which
-the API server must allow through CORS.
-
 ## Legal
-[AGPL v3.0](LICENSE). Copyright 2020, 2021, 2022 Colin Nolan.
+[AGPL v3.0](LICENSE). Copyright 2020, 2021, 2022, 2026 Colin Nolan.
 
 This work is in no way related to the company that I work for.
