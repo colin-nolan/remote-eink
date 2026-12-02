@@ -2,7 +2,7 @@ import unittest
 from abc import ABCMeta, abstractmethod
 from functools import partial
 from threading import Semaphore
-from typing import Generic, TypeVar
+from typing import override
 from unittest.mock import MagicMock
 
 from remote_eink.controllers.base import DisplayController
@@ -12,15 +12,13 @@ from remote_eink.storage.image.base import ImageStore
 from remote_eink.transformers.simple import SimpleImageTransformer
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
-DisplayControllerType = TypeVar("DisplayControllerType", bound=DisplayController)
-
 
 class AbstractTest:
     """
     https://stackoverflow.com/questions/4566910/abstract-test-case-using-python-unittest
     """
 
-    class TestDisplayController(unittest.TestCase, Generic[DisplayControllerType], metaclass=ABCMeta):
+    class TestDisplayController[DisplayControllerType: DisplayController](unittest.TestCase, metaclass=ABCMeta):
         """
         Tests for `DisplayController` implementations.
         """
@@ -37,6 +35,7 @@ class AbstractTest:
             :return: created display controller
             """
 
+        @override
         def setUp(self):
             super().setUp()
             self.display_controller: DisplayControllerType = self.create_display_controller()

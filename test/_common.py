@@ -2,7 +2,7 @@ from abc import ABCMeta
 from collections.abc import Callable
 from multiprocessing import get_context
 from multiprocessing.connection import Pipe
-from typing import Any
+from typing import Any, override
 from uuid import uuid4
 
 import cloudpickle
@@ -73,6 +73,7 @@ def set_content_type_header(image: Image, headers: dict | None = None):
 
 
 class _BufferedTestClient(FlaskClient):
+    @override
     def open(self, *args, **kwargs):
         # Consume each middleware response before the app is destroyed in tearDown.
         kwargs.setdefault("buffered", True)
@@ -96,14 +97,17 @@ class AppTestBase(TestCase, metaclass=ABCMeta):
     def app_data(self) -> AppData:
         return get_app_data(self.app)
 
+    @override
     def setUp(self):
         self._display_controllers.append(self.create_display_controller())
 
+    @override
     def tearDown(self):
         if self._app:
             destroy_app(self._app)
 
     # Required to satisfy the super class' interface
+    @override
     def create_app(self):
         self._display_controllers = []
         self._app = create_app(self._display_controllers)

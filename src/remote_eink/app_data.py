@@ -6,7 +6,7 @@ from typing import Any
 from remote_eink.controllers.base import DisplayController
 from remote_eink.multiprocess import DEFAULT_REQUEST_TIMEOUT, CommunicationPipe, _validate_timeout
 
-apps_data: dict[str, "AppData"] = {}
+apps_data: dict[str, AppData] = {}
 
 
 def _use_only_in_created_process(wrappable: Callable) -> Callable:
@@ -15,7 +15,7 @@ def _use_only_in_created_process(wrappable: Callable) -> Callable:
     :return: wrapped callable
     """
 
-    def wrapped(self: "AppData", *args, **kwargs) -> Any:
+    def wrapped(self: AppData, *args, **kwargs) -> Any:
         if os.getpid() != self._created_pid:
             raise RuntimeError("Cannot call function in process other than that which the app is created in")
         return wrappable(self, *args, **kwargs)

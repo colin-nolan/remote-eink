@@ -1,6 +1,6 @@
 import unittest
 from abc import ABCMeta, abstractmethod
-from typing import Generic, TypeVar
+from typing import override
 
 from remote_eink.images import FunctionBasedImage
 from remote_eink.storage.image.base import (
@@ -9,17 +9,15 @@ from remote_eink.storage.image.base import (
 )
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
-_ImageStoreType = TypeVar("_ImageStoreType", bound=ImageStore)
-
 
 class AbstractTest:
-    class TestImageStore(unittest.TestCase, Generic[_ImageStoreType], metaclass=ABCMeta):
+    class TestImageStore[ImageStoreType: ImageStore](unittest.TestCase, metaclass=ABCMeta):
         """
         Tests for `ImageStore` implementations.
         """
 
         @abstractmethod
-        def create_image_store(self, *args, **kwargs) -> _ImageStoreType:
+        def create_image_store(self, *args, **kwargs) -> ImageStoreType:
             """
             Image store to test.
             :param args: optional args to consider during the creation
@@ -27,9 +25,10 @@ class AbstractTest:
             :return: the image store
             """
 
+        @override
         def setUp(self):
             super().setUp()
-            self.image_store: _ImageStoreType = self.create_image_store()
+            self.image_store: ImageStoreType = self.create_image_store()
 
         def test_len(self):
             self.image_store.add(BLACK_IMAGE)

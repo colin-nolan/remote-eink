@@ -1,7 +1,7 @@
 from abc import ABCMeta, abstractmethod
 from collections.abc import Iterator, Sequence
 from enum import Enum, auto, unique
-from typing import overload
+from typing import overload, override
 
 from remote_eink.events import EventListenerController
 from remote_eink.transformers.base import ImageTransformer, InvalidPositionError
@@ -72,12 +72,15 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
         self._image_transformers = list(image_transformers)
         self.event_listeners = EventListenerController[SimpleImageTransformerSequence.Event]()
 
+    @override
     def __len__(self) -> int:
         return len(self._image_transformers)
 
+    @override
     def __iter__(self) -> Iterator[ImageTransformer]:
         return iter(self._image_transformers)
 
+    @override
     def __contains__(self, x: object) -> bool:
         if not isinstance(x, ImageTransformer):
             return False
@@ -89,15 +92,18 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
     @overload
     def __getitem__(self, position: slice) -> Sequence[ImageTransformer]: ...
 
+    @override
     def __getitem__(self, position: int | slice) -> ImageTransformer | Sequence[ImageTransformer]:
         return self._image_transformers[position]
 
+    @override
     def get_by_id(self, image_transformer_id: str) -> ImageTransformer | None:
         for i, image_transformer in enumerate(self._image_transformers):
             if image_transformer.identifier == image_transformer_id:
                 return image_transformer
         return None
 
+    @override
     def get_position(self, image_transformer: ImageTransformer | str) -> int:
         identifier = image_transformer if isinstance(image_transformer, str) else image_transformer.identifier
         for i in range(len(self._image_transformers)):
@@ -105,6 +111,7 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
                 return i
         raise KeyError(f"Image transformer not in collection: {image_transformer}")
 
+    @override
     def set_position(self, image_transformer: ImageTransformer | str, position: int):
         if isinstance(image_transformer, str):
             resolved = self.get_by_id(image_transformer)
@@ -118,6 +125,7 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
         self._image_transformers.remove(image_transformer)
         self._image_transformers.insert(position, image_transformer)
 
+    @override
     def add(self, image_transformer: ImageTransformer, position: int | None = None):
         if self.get_by_id(image_transformer.identifier) is not None:
             raise ValueError(f"Image transformer with same ID already exists: {image_transformer.identifier}")
@@ -128,6 +136,7 @@ class SimpleImageTransformerSequence(ImageTransformerSequence):
         self._image_transformers.insert(position, image_transformer)
         self.event_listeners.call_listeners(SimpleImageTransformerSequence.Event.ADD, [image_transformer, position])
 
+    @override
     def remove(self, image_transformer: ImageTransformer) -> bool:
         removed = False
         try:

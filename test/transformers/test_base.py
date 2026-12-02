@@ -1,7 +1,7 @@
 import unittest
 from abc import ABCMeta, abstractmethod
 from threading import Semaphore
-from typing import Generic, TypeVar
+from typing import override
 
 from remote_eink.transformers.base import (
     ImageTransformer,
@@ -10,15 +10,13 @@ from remote_eink.transformers.base import (
 )
 from remote_eink.transformers.simple import SimpleImageTransformer
 
-ImageTransformerType = TypeVar("ImageTransformerType", bound=ImageTransformer)
-
 
 class AbstractTest:
     """
     https://stackoverflow.com/questions/4566910/abstract-test-case-using-python-unittest
     """
 
-    class TestImageTransformer(Generic[ImageTransformerType], unittest.TestCase, metaclass=ABCMeta):
+    class TestImageTransformer[ImageTransformerType: ImageTransformer](unittest.TestCase, metaclass=ABCMeta):
         """
         Tests for `ImageTransformer`.
         """
@@ -30,6 +28,7 @@ class AbstractTest:
             :return: the created image transformer
             """
 
+        @override
         def setUp(self):
             super().setUp()
             self.image_transformer: ImageTransformerType = self.create_image_transformer()
@@ -49,6 +48,7 @@ class TestListenableImageTransformer(unittest.TestCase):
     Tests for `ListenableImageTransformer`.
     """
 
+    @override
     def setUp(self):
         self.image_transformer = ListenableMutableImageTransformer(SimpleImageTransformer())
 

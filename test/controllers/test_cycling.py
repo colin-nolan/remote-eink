@@ -1,6 +1,7 @@
 import unittest
 from threading import Semaphore
 from time import sleep
+from typing import override
 
 from remote_eink.controllers.cycling import AutoCyclingDisplayController, CyclableDisplayController
 from remote_eink.drivers.base import ListenableDisplayDriver
@@ -17,6 +18,7 @@ class TestCyclableDisplayController(AbstractTest.TestDisplayController[CyclableD
     Tests for `CyclableDisplayController`.
     """
 
+    @override
     def create_display_controller(
         self, image_store: ImageStore | None = None, *args, **kwargs
     ) -> CyclableDisplayController:
@@ -76,15 +78,18 @@ class TestAutoCyclingDisplayController(AbstractTest.TestDisplayController[AutoCy
     Test for `AutoCyclingDisplayController`.
     """
 
+    @override
     def setUp(self):
         self._display_controllers = []
         super().setUp()
 
+    @override
     def tearDown(self):
         for display_controller in self._display_controllers:
             display_controller.stop()
         super().tearDown()
 
+    @override
     def create_display_controller(
         self, image_store: ImageStore | None = None, **kwargs
     ) -> AutoCyclingDisplayController:

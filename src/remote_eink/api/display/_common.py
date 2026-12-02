@@ -1,6 +1,6 @@
 from collections.abc import Callable, Iterator, Sequence
 from http import HTTPStatus
-from typing import Any, overload
+from typing import Any, overload, override
 
 from flask import current_app, make_response
 from marshmallow import Schema, fields
@@ -116,7 +116,7 @@ def _display_id_handler(wrappable: Callable) -> Callable:
 
 
 def _add_display_id(wrappable: Callable) -> Callable:
-    def wrapped(remote_thread_base: "RemoteThreadBase", *args, **kwargs):
+    def wrapped(remote_thread_base: RemoteThreadBase, *args, **kwargs):
         return wrappable(remote_thread_base, *args, displayId=remote_thread_base.display_id, **kwargs)
 
     return wrapped
@@ -151,111 +151,138 @@ class RemoteThreadBase:
 
 class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
     @property
+    @override
     def friendly_type_name(self) -> str:
         return self._read_on_remote("friendly_type_name")
 
     @property
+    @override
     def identifier(self) -> str:
         return self._read_on_remote("identifier")
 
     @property
+    @override
     def current_image(self) -> Image | None:
         return self._read_on_remote("current_image")
 
     @property
+    @override
     def driver(self) -> DisplayDriver:
         return RemoteThreadDisplayDriver(self.display_id)
 
     @property
+    @override
     def image_store(self) -> ImageStore:
         return RemoteThreadImageStore(self.display_id)
 
     @property
+    @override
     def image_transformers(self) -> ImageTransformerSequence:
         return self._read_on_remote("image_transformers")
 
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller)
 
+    @override
     def display(self, image_id: str):
         return self._call_on_remote("display", image_id)
 
+    @override
     def clear(self):
         return self._call_on_remote("clear")
 
+    @override
     def apply_image_transforms(self, image: Image) -> Image:
         return self._call_on_remote("apply_image_transforms", image)
 
 
 class RemoteThreadImageStore(ImageStore, RemoteThreadBase):
     @property
+    @override
     def friendly_type_name(self) -> str:
         return self._read_on_remote("friendly_type_name")
 
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller.image_store)
 
+    @override
     def __len__(self) -> int:
         return self._call_on_remote("__len__")
 
+    @override
     def __iter__(self) -> Iterator[Image]:
         return self._call_on_remote("__iter__")
 
+    @override
     def __contains__(self, __x: object) -> bool:
         return self._call_on_remote("__contains__")
 
+    @override
     def get(self, image_id: str) -> Image | None:
         return self._call_on_remote("get", image_id)
 
+    @override
     def list(self) -> list[Image]:
         return self._call_on_remote("list")
 
+    @override
     def add(self, image: Image):
         return self._call_on_remote("add", image)
 
+    @override
     def remove(self, image_id: str) -> bool:
         return self._call_on_remote("remove", image_id)
 
 
 class RemoteThreadDisplayDriver(DisplayDriver, RemoteThreadBase):
     @property
+    @override
     def sleeping(self) -> bool:
         return self._read_on_remote("sleeping")
 
     @property
+    @override
     def image(self) -> Image | None:
         return self._read_on_remote("image")
 
     @image.setter
+    @override
     def image(self, image: Image | None):
         self._set_on_remote("image", image)
 
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller.driver)
 
+    @override
     def sleep(self):
         return self._call_on_remote("sleep")
 
+    @override
     def wake(self):
         return self._call_on_remote("wake")
 
 
 class RemoteThreadImageTransformerSequence(ImageTransformerSequence, RemoteThreadBase):
+    @override
     def get_by_id(self, image_transformer_id: str) -> ImageTransformer | None:
         transformer = self._call_on_remote("get_by_id", image_transformer_id)
         if transformer is None:
             return None
         return RemoteThreadImageTransformer(self.display_id, transformer.identifier)
 
+    @override
     def get_position(self, image_transformer: ImageTransformer | str) -> int:
         return self._call_on_remote("get_position", image_transformer)
 
+    @override
     def set_position(self, image_transformer: ImageTransformer | str, position: int):
         return self._call_on_remote("set_position", image_transformer, position)
 
+    @override
     def add(self, image_transformer: ImageTransformer, position: int | None = None):
         return self._call_on_remote("add", image_transformer, position)
 
+    @override
     def remove(self, image_transformer: ImageTransformer) -> bool:
         return self._call_on_remote("remove", image_transformer)
 
@@ -268,40 +295,49 @@ class RemoteThreadImageTransformerSequence(ImageTransformerSequence, RemoteThrea
     @overload
     def __getitem__(self, i: slice) -> Sequence[ImageTransformer]: ...
 
+    @override
     def __getitem__(self, i: int | slice) -> ImageTransformer | Sequence[ImageTransformer]:
         if isinstance(i, slice):
             return [self[index] for index in range(*i.indices(len(self)))]
         transformer = self._call_on_remote("__getitem__", i)
         return RemoteThreadImageTransformer(self.display_id, transformer.identifier)
 
+    @override
     def __len__(self) -> int:
         return self._call_on_remote("__len__")
 
 
 class RemoteThreadImageTransformer(ImageTransformer, RemoteThreadBase):
     @property
+    @override
     def active(self) -> bool:
         return self._read_on_remote("active")
 
     @active.setter
+    @override
     def active(self, active: bool):
         self._set_on_remote("active", active)
 
     @property
+    @override
     def configuration(self) -> dict[str, Any]:
         return self._read_on_remote("configuration")
 
     @property
+    @override
     def description(self) -> str:
         return self._read_on_remote("description")
 
     @property
+    @override
     def identifier(self) -> str:
         return self._read_on_remote("identifier")
 
+    @override
     def modify_configuration(self, configuration: dict[str, Any]):
         return self._call_on_remote("modify_configuration", configuration)
 
+    @override
     def transform(self, image: Image) -> Image:
         return self._call_on_remote("transform", image)
 

@@ -6,6 +6,7 @@ import tkinter as tk
 from multiprocessing import Process
 from multiprocessing.connection import Connection, Pipe
 from threading import RLock, Thread
+from typing import override
 
 from PIL import Image, ImageTk
 
@@ -26,15 +27,19 @@ class LocalDisplayDriver(BaseDisplayDriver):
         self._parent_connection, self._child_connection = Pipe()
         self._window_process = None
 
+    @override
     def _display(self, image_data: bytes):
         self._parent_connection.send(image_data)
 
+    @override
     def _clear(self):
         self._parent_connection.send(b"")
 
+    @override
     def _sleep(self):
         pass
 
+    @override
     def _wake(self):
         pass
 

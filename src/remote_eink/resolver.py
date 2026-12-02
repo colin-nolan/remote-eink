@@ -1,4 +1,5 @@
 import re
+from typing import override
 
 from connexion import Resolver
 from connexion.operations import AbstractOperation
@@ -16,6 +17,7 @@ class CustomRestResolver(Resolver):
         self.default_module_name = default_module_name
         self.collection_endpoint_name = collection_endpoint_name
 
+    @override
     def resolve_operation_id(self, operation: AbstractOperation) -> str:
         path = operation.path.replace("-", "_")
 

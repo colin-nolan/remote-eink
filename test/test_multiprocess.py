@@ -5,6 +5,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from multiprocessing import get_context
 from threading import Event, Lock, Thread
+from typing import override
 
 from remote_eink.images import FunctionBasedImage, ImageType
 from remote_eink.multiprocess import CommunicationError, CommunicationPipe, RemoteRequestError, RequestTimeoutError
@@ -19,11 +20,13 @@ def _request_from_child(sender, results):
 
 
 class TestCommunicationPipe(unittest.TestCase):
+    @override
     def setUp(self):
         self.pipe = CommunicationPipe()
         self.receiver_thread = Thread(target=self.pipe.receiver.run, daemon=True)
         self.receiver_thread.start()
 
+    @override
     def tearDown(self):
         self.pipe.close()
         self.receiver_thread.join(timeout=5)
@@ -106,12 +109,14 @@ def _hold_request_lock(sender, results):
 
 
 class TestCommunicationFailures(unittest.TestCase):
+    @override
     def setUp(self):
         self.pipe = CommunicationPipe(request_timeout=0.15)
         self.thread = None
         _REQUEST_STARTED.clear()
         _RELEASE_REQUEST.clear()
 
+    @override
     def tearDown(self):
         _RELEASE_REQUEST.set()
         self.pipe.close()

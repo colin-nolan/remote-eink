@@ -2,10 +2,9 @@ import os
 import shutil
 import tempfile
 import unittest
-from typing import TypeVar
+from typing import override
 
 from remote_eink.storage.image.base import (
-    ImageStore,
     ListenableImageStore,
 )
 from remote_eink.storage.image.file_system import FileSystemImageStore
@@ -13,24 +12,25 @@ from remote_eink.storage.image.memory import InMemoryImageStore
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 from test.storage.image._common import AbstractTest
 
-_ImageStoreType = TypeVar("_ImageStoreType", bound=ImageStore)
-
 
 class TestFileSystemImageStore(AbstractTest.TestImageStore[InMemoryImageStore]):
     """
     Tests `FileSystemImageStore`.
     """
 
+    @override
     def setUp(self):
         self._temp_directories = []
         super().setUp()
 
+    @override
     def tearDown(self):
         super().tearDown()
         while len(self._temp_directories) > 0:
             directory = self._temp_directories.pop()
             shutil.rmtree(directory, ignore_errors=True)
 
+    @override
     def create_image_store(self, *args, **kwargs) -> FileSystemImageStore:
         temp_directory = tempfile.mkdtemp()
         self._temp_directories.append(temp_directory)
@@ -76,6 +76,7 @@ class TestListenableImageStore(AbstractTest.TestImageStore[ListenableImageStore]
         self.image_store.remove(WHITE_IMAGE.identifier)
         self.assertEqual(removed, WHITE_IMAGE.identifier)
 
+    @override
     def create_image_store(self, *args, **kwargs) -> ListenableImageStore:
         return ListenableImageStore(InMemoryImageStore(*args, **kwargs))
 

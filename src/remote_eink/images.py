@@ -3,11 +3,11 @@ from abc import ABCMeta, abstractmethod
 from collections.abc import Callable, Mapping
 from enum import Enum, unique
 from types import MappingProxyType
-from typing import Any
+from typing import Any, override
 
-ImageDataReader = Callable[[], bytes]
+type ImageDataReader = Callable[[], bytes]
 # XXX: ideally want to limit dict to "Self"
-ImageMetadata = Mapping[str, str | int | float | dict]
+type ImageMetadata = Mapping[str, str | int | float | dict]
 
 
 @unique
@@ -74,6 +74,7 @@ class Image(metaclass=ABCMeta):
         self._type = image_type
         self._metadata = metadata
 
+    @override
     def __repr__(self) -> str:
         return repr(
             dict(
@@ -84,6 +85,7 @@ class Image(metaclass=ABCMeta):
             )
         )
 
+    @override
     def __eq__(self, other: Any) -> bool:
         if not isinstance(other, Image):
             return False
@@ -95,6 +97,7 @@ class Image(metaclass=ABCMeta):
             return False
         return other.data == self.data
 
+    @override
     def __hash__(self) -> int:
         return hash(self.identifier)
 
@@ -105,6 +108,7 @@ class DataBasedImage(Image):
     """
 
     @property
+    @override
     def data(self) -> bytes:
         return self._data
 
@@ -128,6 +132,7 @@ class FunctionBasedImage(Image):
     """
 
     @property
+    @override
     def data(self) -> bytes:
         return self._data_reader()
 

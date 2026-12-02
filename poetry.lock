@@ -1269,7 +1269,6 @@ files = [
 [package.dependencies]
 attrs = ">=22.2.0"
 rpds-py = ">=0.7.0"
-typing-extensions = {version = ">=4.4.0", markers = "python_version < \"3.13\""}
 
 [[package]]
 name = "requests"
@@ -1501,7 +1500,6 @@ files = [
 
 [package.dependencies]
 anyio = ">=4.0.0,<5"
-typing-extensions = {version = ">=4.10.0", markers = "python_version < \"3.13\""}
 
 [package.extras]
 full = ["httpx (>=0.27.0,<0.29.0)", "httpx2 (>=2.0.0)", "itsdangerous", "jinja2", "opentelemetry-api", "python-multipart (>=0.0.18)", "pyyaml"]
@@ -1620,5 +1618,5 @@ webserver = ["cheroot", "requests"]
 
 [metadata]
 lock-version = "2.1"
-python-versions = ">=3.11,<3.16"
-content-hash = "d646ed5854d8edb263831363cb35a3d3bf67aeac4cb155701604620c66ef8e2d"
+python-versions = ">=3.14,<3.16"
+content-hash = "28cce0983960c372818f349c7686d7e2e5aa88e9828eaa45e912e49a4f65ed6f"

@@ -1,5 +1,5 @@
 from collections.abc import Callable
-from typing import Any
+from typing import Any, override
 from uuid import uuid4
 
 from remote_eink.images import Image
@@ -12,10 +12,12 @@ class SimpleImageTransformer(BaseMutableImageTransformer):
     """
 
     @property
+    @override
     def configuration(self) -> dict[str, Any]:
         return self._configuration
 
     @property
+    @override
     def description(self) -> str:
         return self._description
 
@@ -32,10 +34,12 @@ class SimpleImageTransformer(BaseMutableImageTransformer):
         self._configuration = configuration if configuration is not None else {}
         self._description = description if description is not None else ""
 
+    @override
     def modify_configuration(self, configuration: dict[str, Any]):
         if "invalid-config-property" in configuration:
             raise InvalidConfigurationError(configuration)
         self._configuration = configuration
 
+    @override
     def transform(self, image: Image) -> Image:
         return self._transformer(image)

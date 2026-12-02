@@ -1,18 +1,15 @@
 import unittest
 from abc import abstractmethod
-from typing import Generic, TypeVar
+from typing import override
 from unittest.mock import MagicMock
 
 from remote_eink.drivers.base import BaseDisplayDriver, DisplayDriver, ListenableDisplayDriver
 from test.drivers._common import DummyBaseDisplayDriver
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
-DisplayDriverType = TypeVar("DisplayDriverType", bound=DisplayDriver)
-BaseDisplayDriverType = TypeVar("BaseDisplayDriverType", bound=BaseDisplayDriver)
-
 
 class AbstractTest:
-    class TestDisplayDriver(Generic[DisplayDriverType], unittest.TestCase):
+    class TestDisplayDriver[DisplayDriverType: DisplayDriver](unittest.TestCase):
         """
         Tests for `DisplayDriver`.
         """
@@ -24,6 +21,7 @@ class AbstractTest:
             :return: created display driver
             """
 
+        @override
         def setUp(self):
             super().setUp()
             self.display_driver: DisplayDriverType = self.create_display_driver()
@@ -63,12 +61,13 @@ class AbstractTest:
             self.assertIsNone(self.display_driver.image)
 
 
-class TestBaseDisplayDriver(AbstractTest.TestDisplayDriver[BaseDisplayDriverType], unittest.TestCase):
+class TestBaseDisplayDriver(AbstractTest.TestDisplayDriver[BaseDisplayDriver], unittest.TestCase):
     """
     Tests for `BaseDisplayDriver`.
     """
 
-    def create_display_driver(self) -> DisplayDriverType:
+    @override
+    def create_display_driver(self) -> DummyBaseDisplayDriver:
         return DummyBaseDisplayDriver()
 
     def test_init_to_sleeping(self):
@@ -114,10 +113,12 @@ class TestListenableDisplayDriver(AbstractTest.TestDisplayDriver[ListenableDispl
     Tests for `ListenableDisplayDriver`.
     """
 
+    @override
     def setUp(self):
         super().setUp()
         self.listener = MagicMock()
 
+    @override
     def create_display_driver(self) -> ListenableDisplayDriver:
         return ListenableDisplayDriver(DummyBaseDisplayDriver())
 

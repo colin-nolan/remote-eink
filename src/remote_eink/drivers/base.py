@@ -1,5 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
+from typing import override
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image
@@ -67,14 +68,17 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
     """
 
     @property
+    @override
     def sleeping(self) -> bool:
         return self._sleeping
 
     @property
+    @override
     def image(self) -> Image | None:
         return self._image
 
     @image.setter
+    @override
     def image(self, image: Image | None):
         if self.image != image:
             if self.sleeping:
@@ -95,17 +99,20 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         self._image = None
         self.image = image
 
+    @override
     def clear(self):
         if self.sleeping:
             self.wake()
         self._clear()
         self._image = None
 
+    @override
     def sleep(self):
         if not self.sleeping:
             self._sleep()
             self._sleeping = True
 
+    @override
     def wake(self):
         if self.sleeping:
             self._wake()
@@ -150,14 +157,17 @@ class ListenableDisplayDriver(DisplayDriver):
         WAKE = auto()
 
     @property
+    @override
     def sleeping(self) -> bool:
         return self._display_driver.sleeping
 
     @property
+    @override
     def image(self) -> Image | None:
         return self._display_driver.image
 
     @image.setter
+    @override
     def image(self, image: Image | None):
         self._display_driver.display(image)
         self.event_listeners.call_listeners(ListenableDisplayDriver.Event.DISPLAY, [image])
@@ -170,15 +180,18 @@ class ListenableDisplayDriver(DisplayDriver):
         self._display_driver = display_driver
         self.event_listeners = EventListenerController["ListenableDisplayDriver.Event"]()
 
+    @override
     def clear(self):
         self._display_driver.clear()
         self.event_listeners.call_listeners(ListenableDisplayDriver.Event.CLEAR)
 
+    @override
     def sleep(self):
         if not self.sleeping:
             self._display_driver.sleep()
             self.event_listeners.call_listeners(ListenableDisplayDriver.Event.SLEEP)
 
+    @override
     def wake(self):
         if self.sleeping:
             self._display_driver.wake()

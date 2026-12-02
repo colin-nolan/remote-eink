@@ -4,6 +4,8 @@
 # Remote eInk
 _A server that can be used to remotely control a display, such as eink screen._
 
+Requires Python 3.14-3.15.
+
 ## OpenAPI
 The OpenAPI specification can be viewed here:
 [https://colin-nolan.github.io/remote-eink/](https://colin-nolan.github.io/remote-eink/)

@@ -1,5 +1,6 @@
 import contextlib
 from collections.abc import Sequence
+from typing import override
 
 from apscheduler.schedulers import SchedulerNotRunningError
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -18,6 +19,7 @@ class CyclableDisplayController(SimpleDisplayController):
     """
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return "Cyclable"
 
@@ -75,6 +77,7 @@ class CyclableDisplayController(SimpleDisplayController):
         """
         self._image_queue.append(image_id)
 
+    @override
     def _on_remove_image(self, image_id: str):
         """
         Called when the image with the given ID is removed.
@@ -92,6 +95,7 @@ class AutoCyclingDisplayController(CyclableDisplayController):
     DEFAULT_SECONDS_BETWEEN_CYCLE = float(60 * 60)
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return "AutoCycling"
 

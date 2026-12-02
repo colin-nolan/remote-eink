@@ -1,4 +1,5 @@
 import unittest
+from typing import override
 from unittest.mock import MagicMock, call
 
 from remote_eink.events import EventListenerController
@@ -9,6 +10,7 @@ class TestEventListenerController(unittest.TestCase):
     Tests `EventListenerController`.
     """
 
+    @override
     def setUp(self):
         self.event_listeners = EventListenerController[int]()
 

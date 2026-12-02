@@ -3,18 +3,17 @@ from collections import defaultdict
 from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from types import MappingProxyType
-from typing import Any, Generic, TypeVar
+from typing import Any
 
-EventType = TypeVar("EventType")
-Listener = Callable[..., Any]
-ListenerReturn = Callable[[], Any]
+type Listener = Callable[..., Any]
+type ListenerReturn = Callable[[], Any]
 
 
 def _raiser(exception: Exception):
     raise exception
 
 
-class EventListenerController(Generic[EventType]):
+class EventListenerController[EventType]:
     """
     Controller that links events to listeners.
     """

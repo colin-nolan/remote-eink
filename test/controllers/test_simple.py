@@ -1,4 +1,5 @@
 import unittest
+from typing import override
 
 from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.storage.image.base import ImageStore
@@ -12,6 +13,7 @@ class TestSimpleDisplayController(AbstractTest.TestDisplayController[SimpleDispl
     Test for `SimpleDisplayController`.
     """
 
+    @override
     def create_display_controller(
         self, image_store: ImageStore | None = None, *args, **kwargs
     ) -> SimpleDisplayController:

@@ -1,4 +1,5 @@
 from http import HTTPStatus
+from typing import override
 
 from remote_eink.transformers.base import ImageTransformer
 from remote_eink.transformers.simple import SimpleImageTransformer
@@ -21,6 +22,7 @@ class TestImageTransformer(AppTestBase):
     def image_transformer(self) -> ImageTransformer:
         return self.image_transformers[0]
 
+    @override
     def setUp(self):
         self.image_transformers = []
         for i in range(3):

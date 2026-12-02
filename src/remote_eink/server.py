@@ -1,6 +1,7 @@
 import logging
 import time
 from threading import Event, Lock, Semaphore, Thread
+from typing import override
 
 from remote_eink.app import DEFAULT_SHUTDOWN_TIMEOUT, destroy_app
 from remote_eink.multiprocess import _validate_timeout
@@ -21,6 +22,7 @@ _DEFAULT_STOP_TIMEOUT = 60.0
 
 class _WSGIServer(wsgi.Server):
     @staticmethod
+    @override
     def bind_socket(socket_, bind_addr):
         # Cheroot's bind() has not assigned self.socket yet if bind_socket fails.
         try:
@@ -175,7 +177,7 @@ def _wait_until_responds(interface: str, port: int, timeout_in_seconds: float = 
             with requests.head(url, timeout=min(1.0, remaining)) as response:
                 if 200 <= response.status_code <= 500:
                     return
-        except (requests.exceptions.ConnectionError, requests.exceptions.Timeout):
+        except requests.exceptions.ConnectionError, requests.exceptions.Timeout:
             pass
         time.sleep(max(0, min(0.05, deadline - time.monotonic())))
     raise TimeoutError(f"Could not connect to: {url}")

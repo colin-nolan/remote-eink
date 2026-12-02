@@ -1,6 +1,7 @@
 import hashlib
 import os
 from collections.abc import Iterable
+from typing import override
 
 from remote_eink.images import Image, ImageDataReader
 from remote_eink.storage.image.base import ManifestBasedImageStore
@@ -14,6 +15,7 @@ class FileSystemImageStore(ManifestBasedImageStore):
     """
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return "FileSystem"
 
@@ -50,6 +52,7 @@ class FileSystemImageStore(ManifestBasedImageStore):
     #             images[i] = cache_copy
     #     return images
 
+    @override
     def _get_image_reader(self, storage_location: str) -> ImageDataReader:
         path = os.path.join(self._root_directory, storage_location)
         if not os.path.exists(path):
@@ -62,6 +65,7 @@ class FileSystemImageStore(ManifestBasedImageStore):
 
         return reader
 
+    @override
     def _add_to_storage_location(self, image: Image, suffix: str = "") -> str:
         md5 = hashlib.md5(image.data).hexdigest()
         storage_location = f"{md5}{suffix}.{image.type.value}"
@@ -82,6 +86,7 @@ class FileSystemImageStore(ManifestBasedImageStore):
             file.write(image.data)
         return storage_location
 
+    @override
     def _remove_from_storage_location(self, storage_location: str):
         path = os.path.join(self._root_directory, storage_location)
         assert os.path.exists(path)

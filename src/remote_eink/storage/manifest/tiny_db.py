@@ -1,4 +1,4 @@
-from typing import Any, cast
+from typing import Any, cast, override
 
 from marshmallow import Schema, fields, post_load
 from tinydb import Query, TinyDB
@@ -40,6 +40,7 @@ class TinyDbManifest(Manifest):
         """
         self._database_location = database_location
 
+    @override
     def get_by_image_id(self, image_id: str) -> ManifestRecord | None:
         with self._get_database_connection() as database:
             record = database.search(Query().id == image_id)
@@ -48,6 +49,7 @@ class TinyDbManifest(Manifest):
             assert len(record) == 1
             return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
 
+    @override
     def get_by_storage_location(self, storage_location: str) -> ManifestRecord | None:
         with self._get_database_connection() as database:
             record = database.search(Query().storage_location == storage_location)
@@ -56,11 +58,13 @@ class TinyDbManifest(Manifest):
             assert len(record) == 1
             return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
 
+    @override
     def list(self) -> list[ManifestRecord]:
         with self._get_database_connection() as database:
             records = database.all()
             return cast(list[ManifestRecord], TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(records, many=True))
 
+    @override
     def add(self, image_id: str, image_type: ImageType, image_metadata: ImageMetadata, storage_location: str):
         if self.get_by_image_id(image_id):
             raise ManifestAlreadyExistsError(image_id)
@@ -70,6 +74,7 @@ class TinyDbManifest(Manifest):
         with self._get_database_connection() as database:
             database.insert(manifest_record_as_json)
 
+    @override
     def remove(self, image_id: str) -> bool:
         with self._get_database_connection() as database:
             deleted = database.remove(Query().id == image_id)

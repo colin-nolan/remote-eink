@@ -1,6 +1,7 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
 from threading import Timer
+from typing import override
 
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
@@ -108,6 +109,7 @@ class ListenableDisplayController(DisplayController, metaclass=ABCMeta):
 
     @property
     @abstractmethod
+    @override
     def driver(self) -> ListenableDisplayDriver:
         """
         See `DisplayController.driver`.
@@ -116,7 +118,7 @@ class ListenableDisplayController(DisplayController, metaclass=ABCMeta):
 
     @property
     @abstractmethod
-    def event_listeners(self) -> EventListenerController["ListenableDisplayController.Event"]:
+    def event_listeners(self) -> EventListenerController[ListenableDisplayController.Event]:
         """
         Gets event listener controller.
         :return: event listener controller
@@ -129,39 +131,49 @@ class SleepyDisplayController(ListenableDisplayController):
     """
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return f"Sleepy{self._display_controller.friendly_type_name}"
 
     @property
+    @override
     def identifier(self) -> str:
         return self._display_controller.identifier
 
     @property
+    @override
     def current_image(self) -> Image | None:
         return self._display_controller.current_image
 
     @property
+    @override
     def driver(self) -> ListenableDisplayDriver:
         return self._display_controller.driver
 
     @property
+    @override
     def image_store(self) -> ImageStore:
         return self._display_controller.image_store
 
     @property
+    @override
     def image_transformers(self) -> ImageTransformerSequence:
         return self._display_controller.image_transformers
 
     @property
-    def event_listeners(self) -> EventListenerController["ListenableDisplayController.Event"]:
+    @override
+    def event_listeners(self) -> EventListenerController[ListenableDisplayController.Event]:
         return self._display_controller.event_listeners
 
+    @override
     def display(self, image_id: str):
         self._display_controller.display(image_id)
 
+    @override
     def clear(self):
         self._display_controller.clear()
 
+    @override
     def apply_image_transforms(self, image: Image) -> Image:
         return self._display_controller.apply_image_transforms(image)
 

@@ -1,5 +1,6 @@
 import json
 from io import BytesIO
+from typing import override
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import Image
@@ -8,6 +9,7 @@ from test._common import AppTestBase, create_image
 
 
 class BaseTestDisplayImage(AppTestBase):
+    @override
     def setUp(self):
         super().setUp()
         self.image = create_image(metadata={ROTATION_METADATA_KEY: 90})

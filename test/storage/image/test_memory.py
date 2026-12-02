@@ -1,4 +1,5 @@
 import unittest
+from typing import override
 
 from remote_eink.storage.image.memory import InMemoryImageStore
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
@@ -10,6 +11,7 @@ class TestInMemoryImageStore(AbstractTest.TestImageStore[InMemoryImageStore]):
     Tests `InMemoryImageStore`.
     """
 
+    @override
     def create_image_store(self, *args, **kwargs) -> InMemoryImageStore:
         return InMemoryImageStore(*args, **kwargs)
 

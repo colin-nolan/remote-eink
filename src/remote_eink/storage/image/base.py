@@ -1,7 +1,7 @@
 from abc import ABCMeta, abstractmethod
 from collections.abc import Collection, Iterable, Iterator
 from enum import Enum, auto, unique
-from typing import Any
+from typing import Any, override
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import FunctionBasedImage, Image, ImageDataReader
@@ -107,24 +107,31 @@ class BaseImageStore(ImageStore):
         for image in images:
             self.add(image)
 
+    @override
     def __len__(self) -> int:
         return len(self.list())
 
+    @override
     def __iter__(self) -> Iterator[Image]:
         return iter(self.list())
 
+    @override
     def __contains__(self, x: Any) -> bool:
         return x in self.list()
 
+    @override
     def get(self, image_id: str) -> Image | None:
         return self._get(image_id)
 
+    @override
     def list(self) -> list[Image]:
         return self._list()
 
+    @override
     def add(self, image: Image):
         self._add(image)
 
+    @override
     def remove(self, image_id: str) -> bool:
         removed = self._remove(image_id)
         return removed
@@ -172,21 +179,25 @@ class ManifestBasedImageStore(BaseImageStore, metaclass=ABCMeta):
         self._manifest = manifest
         super().__init__(images)
 
+    @override
     def _get(self, image_id: str) -> Image | None:
         manifest_record = self._manifest.get_by_image_id(image_id)
         if manifest_record is None:
             return None
         return self._get_image(manifest_record)
 
+    @override
     def _list(self) -> list[Image]:
         return [self._get_image(manifest_record) for manifest_record in self._manifest.list()]
 
+    @override
     def _add(self, image: Image):
         if self._manifest.get_by_image_id(image.identifier) is not None:
             raise ImageAlreadyExistsError(image.identifier)
         storage_location = self._add_to_storage_location(image)
         self._manifest.add(image.identifier, image.type, image.metadata, storage_location)
 
+    @override
     def _remove(self, image_id: str) -> bool:
         manifest_record = self._manifest.get_by_image_id(image_id)
         if not manifest_record:
@@ -213,6 +224,7 @@ class ListenableImageStore(ImageStore):
     """
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return f"Listenable{self._image_store.friendly_type_name}"
 
@@ -221,6 +233,7 @@ class ListenableImageStore(ImageStore):
         ADD = auto()
         REMOVE = auto()
 
+    @override
     def __len__(self) -> int:
         return self._image_store.__len__()
 
@@ -232,22 +245,28 @@ class ListenableImageStore(ImageStore):
         self._image_store = image_store
         self.event_listeners = EventListenerController["ListenableImageStore.Event"]()
 
+    @override
     def __iter__(self) -> Iterator[Image]:
         return self._image_store.__iter__()
 
+    @override
     def __contains__(self, x: object) -> bool:
         return self._image_store.__contains__(x)
 
+    @override
     def get(self, image_id: str) -> Image | None:
         return self._image_store.get(image_id)
 
+    @override
     def list(self) -> list[Image]:
         return self._image_store.list()
 
+    @override
     def add(self, image: Image):
         self._image_store.add(image)
         self.event_listeners.call_listeners(ListenableImageStore.Event.ADD, [image])
 
+    @override
     def remove(self, image_id: str) -> bool:
         removed = self._image_store.remove(image_id)
         self.event_listeners.call_listeners(ListenableImageStore.Event.REMOVE, [image_id])

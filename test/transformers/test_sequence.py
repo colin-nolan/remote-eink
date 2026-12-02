@@ -2,7 +2,7 @@ import unittest
 from abc import ABCMeta, abstractmethod
 from collections.abc import Sequence
 from threading import Semaphore
-from typing import Generic, TypeVar
+from typing import override
 
 from remote_eink.transformers.base import (
     ImageTransformer,
@@ -11,15 +11,15 @@ from remote_eink.transformers.base import (
 from remote_eink.transformers.sequence import ImageTransformerSequence, SimpleImageTransformerSequence
 from remote_eink.transformers.simple import SimpleImageTransformer
 
-ImageTransformerSequenceType = TypeVar("ImageTransformerSequenceType", bound=ImageTransformerSequence)
-
 
 class AbstractTest:
     """
     https://stackoverflow.com/questions/4566910/abstract-test-case-using-python-unittest
     """
 
-    class TestImageTransformerSequence(Generic[ImageTransformerSequenceType], unittest.TestCase, metaclass=ABCMeta):
+    class TestImageTransformerSequence[ImageTransformerSequenceType: ImageTransformerSequence](
+        unittest.TestCase, metaclass=ABCMeta
+    ):
         """
         Tests for `ImageTransformerSequence`.
         """
@@ -33,6 +33,7 @@ class AbstractTest:
             :return: the created sequence
             """
 
+        @override
         def setUp(self):
             super().setUp()
             self.image_transformers_list = [
@@ -136,9 +137,10 @@ class TestSimpleImageTransformerSequence(AbstractTest.TestImageTransformerSequen
     Tests `SimpleImageTransformerSequence`.
     """
 
+    @override
     def create_image_transformer_sequence(
         self, image_transformers: Sequence[ImageTransformer]
-    ) -> ImageTransformerSequenceType:
+    ) -> SimpleImageTransformerSequence:
         return SimpleImageTransformerSequence(image_transformers)
 
     def test_add_event(self):

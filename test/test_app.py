@@ -4,6 +4,7 @@ import unittest
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from threading import Event, Thread
+from typing import override
 from unittest.mock import PropertyMock, patch
 
 from remote_eink.app import APP_ID_PROPERTY, create_app, destroy_app, get_app_data
@@ -37,6 +38,7 @@ def _blocking_callback():
 
 
 class TestShutdownFailures(unittest.TestCase):
+    @override
     def setUp(self):
         _CALLBACK_STARTED.clear()
         _CALLBACK_RELEASE.clear()
@@ -45,6 +47,7 @@ class TestShutdownFailures(unittest.TestCase):
         self.pipe = self.data.communication_pipe
         self.runtime = self.app.extensions["remote_eink_runtime"]
 
+    @override
     def tearDown(self):
         _CALLBACK_RELEASE.set()
         destroy_app(self.app)

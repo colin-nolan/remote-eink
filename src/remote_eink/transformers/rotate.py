@@ -1,7 +1,7 @@
 import logging
 from enum import Enum, unique
 from io import BytesIO
-from typing import Any
+from typing import Any, override
 
 from PIL import Image as PilImage
 
@@ -54,6 +54,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         return byte_io.getvalue()
 
     @property
+    @override
     def configuration(self) -> dict[str, Any]:
         return {
             RotateConfigurationParameter.ANGLE.value: self.angle,
@@ -62,6 +63,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         }
 
     @property
+    @override
     def description(self) -> str:
         return f"Rotates an image (currently by {self.angle} degrees)"
 
@@ -86,6 +88,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         self.expand = expand
         self.fill_color = fill_color
 
+    @override
     def modify_configuration(self, configuration: dict[str, Any]):
         for key, value in configuration.items():
             if key == RotateConfigurationParameter.ANGLE.value:
@@ -97,6 +100,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
             else:
                 raise InvalidConfigurationError(configuration, f"unknown property: {key}")
 
+    @override
     def transform(self, image: Image) -> Image:
         return FunctionBasedImage(
             image.identifier,
@@ -111,11 +115,13 @@ class ImageRotationAwareRotateImageTransformer(RotateImageTransformer):
     """
 
     @property
+    @override
     def description(self) -> str:
         return (
             f"Rotates an image (currently by {self.angle} degrees, in addition to applying the image specific rotation)"
         )
 
+    @override
     def transform(self, image: Image) -> Image:
         image_rotation = image.metadata.get(ROTATION_METADATA_KEY, 0)
         if not isinstance(image_rotation, (int, float)):

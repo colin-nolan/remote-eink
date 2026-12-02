@@ -107,7 +107,7 @@ class RequestReceiver:
                         (RemoteRequestError(f"Cannot serialize remote response: {error}"), True)
                     )
                 self._connection.send(payload, time.monotonic() + self._request_timeout)
-        except (EOFError, OSError):
+        except EOFError, OSError:
             # Closing either endpoint interrupts idle reads and blocked writes.
             pass
         finally:

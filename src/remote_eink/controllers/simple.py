@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from typing import override
 from uuid import uuid4
 
 from remote_eink.controllers.base import ImageNotFoundError, ListenableDisplayController
@@ -16,32 +17,39 @@ class SimpleDisplayController(ListenableDisplayController):
     """
 
     @property
+    @override
     def friendly_type_name(self) -> str:
         return "Simple"
 
     @property
+    @override
     def identifier(self) -> str:
         return self._identifier
 
     @property
+    @override
     def current_image(self) -> Image | None:
         # The reason why we don't return `self._driver.image` is that the device may be displaying a transformation of
         # the image
         return self._current_image
 
     @property
+    @override
     def driver(self) -> ListenableDisplayDriver:
         return self._driver
 
     @property
+    @override
     def image_store(self) -> ListenableImageStore:
         return self._image_store
 
     @property
+    @override
     def image_transformers(self) -> ImageTransformerSequence:
         return self._image_transformers
 
     @property
+    @override
     def event_listeners(self) -> EventListenerController[ListenableDisplayController.Event]:
         return self._event_listeners
 
@@ -71,6 +79,7 @@ class SimpleDisplayController(ListenableDisplayController):
         self._driver.event_listeners.add_listener(self._on_clear, ListenableDisplayDriver.Event.CLEAR)
         self._driver.event_listeners.add_listener(self._on_display, ListenableDisplayDriver.Event.DISPLAY)
 
+    @override
     def display(self, image_id: str):
         image = self.image_store.get(image_id)
         if image is None:
@@ -84,9 +93,11 @@ class SimpleDisplayController(ListenableDisplayController):
                 self._display_requested = False
             self._current_image = image
 
+    @override
     def clear(self):
         self.driver.clear()
 
+    @override
     def apply_image_transforms(self, image: Image) -> Image:
         for transformer in self.image_transformers:
             if transformer.active:

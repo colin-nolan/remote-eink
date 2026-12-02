@@ -1,7 +1,7 @@
 import logging
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
-from typing import Any
+from typing import Any, override
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image, ImageType
@@ -87,6 +87,7 @@ class ImageTransformer(metaclass=ABCMeta):
         :return: resulting image
         """
 
+    @override
     def __eq__(self, other: Any) -> bool:
         if not isinstance(other, ImageTransformer):
             return False
@@ -96,6 +97,7 @@ class ImageTransformer(metaclass=ABCMeta):
             return False
         return other.active == self.active
 
+    @override
     def __hash__(self) -> int:
         return hash(self.identifier)
 
@@ -106,14 +108,17 @@ class BaseMutableImageTransformer(ImageTransformer, metaclass=ABCMeta):
     """
 
     @property
+    @override
     def active(self) -> bool:
         return self._active
 
     @active.setter
+    @override
     def active(self, active: bool):
         self._active = active
 
     @property
+    @override
     def identifier(self) -> str:
         return self._identifier
 
@@ -138,23 +143,28 @@ class ListenableMutableImageTransformer(ImageTransformer):
         TRANSFORM = auto()
 
     @property
+    @override
     def active(self) -> bool:
         return self._image_transformer.active
 
     @active.setter
+    @override
     def active(self, active: bool):
         self._image_transformer.active = active
         self.event_listeners.call_listeners(ListenableMutableImageTransformer.Event.ACTIVATE_STATE, [active])
 
     @property
+    @override
     def configuration(self) -> dict[str, Any]:
         return self._image_transformer.configuration
 
     @property
+    @override
     def description(self) -> str:
         return self._image_transformer.description
 
     @property
+    @override
     def identifier(self) -> str:
         return self._image_transformer.identifier
 
@@ -166,9 +176,11 @@ class ListenableMutableImageTransformer(ImageTransformer):
         self._image_transformer = image_transformer
         self.event_listeners = EventListenerController[ListenableMutableImageTransformer.Event]()
 
+    @override
     def modify_configuration(self, configuration: dict[str, Any]):
         return self._image_transformer.modify_configuration(configuration)
 
+    @override
     def transform(self, image: Image) -> Image:
         transformed_image = self._image_transformer.transform(image)
         self.event_listeners.call_listeners(

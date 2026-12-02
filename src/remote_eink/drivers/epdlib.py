@@ -1,4 +1,5 @@
 from io import BytesIO
+from typing import override
 
 from epdlib.drivers import Driver
 from PIL import Image as PILImage
@@ -23,6 +24,7 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
         self._closed = True
         self._wake()
 
+    @override
     def _display(self, image_data: bytes):
         size = (self._device_driver.info.width, self._device_driver.info.height)
         with PILImage.open(BytesIO(image_data)) as source:
@@ -32,12 +34,15 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
             image = ImageOps.pad(image, size, method=PILImage.Resampling.LANCZOS, color="white")
             self._device_driver.write(image)
 
+    @override
     def _clear(self):
         self._device_driver.clear()
 
+    @override
     def _sleep(self):
         self._device_driver.sleep()
 
+    @override
     def _wake(self):
         if self._closed:
             try:

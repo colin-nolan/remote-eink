@@ -3,7 +3,7 @@ import math
 import unittest
 from abc import ABCMeta
 from io import BytesIO
-from typing import Generic, TypeVar
+from typing import override
 
 from PIL import Image as PilImage
 
@@ -20,8 +20,6 @@ from test.transformers.test_base import AbstractTest
 EXAMPLE_ANGLE = 10
 EXAMPLE_EXPAND = False
 EXAMPLE_FILL_COLOR = "silver"
-
-RotatingImageTransformerType = TypeVar("RotatingImageTransformerType", bound=RotateImageTransformer)
 
 
 def _get_size(image: Image) -> tuple[int, int]:
@@ -46,8 +44,7 @@ def _calculate_new_size(image_size: tuple[int, int], angle: float) -> tuple[int,
     return int(new_width), int(new_height)
 
 
-class BaseTest(
-    Generic[RotatingImageTransformerType],
+class BaseTest[RotatingImageTransformerType: RotateImageTransformer](
     AbstractTest.TestImageTransformer[RotatingImageTransformerType],
     metaclass=ABCMeta,
 ):
@@ -122,6 +119,7 @@ class TestRotateImageTransformer(BaseTest[RotateImageTransformer]):
     Tests for `RotateImageTransformer`.
     """
 
+    @override
     def create_image_transformer(self, *args, **kwargs) -> RotateImageTransformer:
         return RotateImageTransformer(*args, **kwargs)
 
@@ -140,6 +138,7 @@ class TestImageRotationAwareRotateImageTransformer(BaseTest[ImageRotationAwareRo
     Tests for `ImageRotationAwareRotateImageTransformer`.
     """
 
+    @override
     def create_image_transformer(self, *args, **kwargs) -> RotateImageTransformer:
         return ImageRotationAwareRotateImageTransformer(*args, **kwargs)
 

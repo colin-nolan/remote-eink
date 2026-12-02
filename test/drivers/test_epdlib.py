@@ -1,6 +1,7 @@
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import override
 from unittest import TestCase
 from unittest.mock import patch
 
@@ -20,6 +21,7 @@ def _image(size=(8, 4), color="black"):
 
 
 class TestEpdlibDisplayDriver(TestCase):
+    @override
     def setUp(self):
         self.folder = TemporaryDirectory()
         self.addCleanup(self.folder.cleanup)

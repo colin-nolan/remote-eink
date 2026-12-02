@@ -2,6 +2,7 @@ import socket
 import time
 import unittest
 from threading import Event, Semaphore, Thread
+from typing import override
 from unittest.mock import MagicMock, patch
 
 try:
@@ -27,6 +28,7 @@ class TestRun(AppTestBase):
     Test for `run`.
     """
 
+    @override
     def setUp(self):
         self.port, _ = find_free_port()
 

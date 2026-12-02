@@ -1,5 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from dataclasses import dataclass
+from typing import override
 
 from remote_eink.images import ImageMetadata, ImageType
 
@@ -24,6 +25,7 @@ class ManifestRecord:
     metadata: ImageMetadata
     storage_location: str
 
+    @override
     def __hash__(self) -> int:
         return hash(self.identifier) + hash(self.storage_location)
 
