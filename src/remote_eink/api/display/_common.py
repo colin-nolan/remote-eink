@@ -151,6 +151,30 @@ class RemoteThreadBase:
 
 class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
     @property
+    def cycle_images(self) -> bool:
+        return self._read_on_remote("cycle_images")
+
+    @cycle_images.setter
+    def cycle_images(self, enabled: bool):
+        self._set_on_remote("cycle_images", enabled)
+
+    @property
+    def cycle_images_randomly(self) -> bool:
+        return self._read_on_remote("cycle_images_randomly")
+
+    @cycle_images_randomly.setter
+    def cycle_images_randomly(self, randomly: bool):
+        self._set_on_remote("cycle_images_randomly", randomly)
+
+    @property
+    def cycle_image_after_seconds(self) -> float:
+        return self._read_on_remote("cycle_image_after_seconds")
+
+    @cycle_image_after_seconds.setter
+    def cycle_image_after_seconds(self, seconds: float):
+        self._set_on_remote("cycle_image_after_seconds", seconds)
+
+    @property
     @override
     def friendly_type_name(self) -> str:
         return self._read_on_remote("friendly_type_name")

@@ -48,6 +48,136 @@ paths:
         404:
           description: Display not found.
 
+  /display/{displayId}/cycle-images:
+    get:
+      summary: Get automatic cycling enabled
+      operationId: getDisplayCycleImages
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      responses:
+        200:
+          description: Property retrieved.
+          content:
+            application/json:
+              schema:
+                type: boolean
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
+    put:
+      summary: Set automatic cycling enabled
+      operationId: putDisplayCycleImages
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: boolean
+      responses:
+        200:
+          description: Property updated. Other cycling properties are preserved.
+          content:
+            application/json:
+              schema:
+                type: boolean
+        400:
+          description: Invalid property value.
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
+  /display/{displayId}/cycle-randomly:
+    get:
+      summary: Get random cycling order
+      operationId: getDisplayCycleRandomly
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      responses:
+        200:
+          description: Property retrieved.
+          content:
+            application/json:
+              schema:
+                type: boolean
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
+    put:
+      summary: Set random cycling order
+      operationId: putDisplayCycleRandomly
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: boolean
+      responses:
+        200:
+          description: Property updated. Other cycling properties are preserved.
+          content:
+            application/json:
+              schema:
+                type: boolean
+        400:
+          description: Invalid property value.
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
+  /display/{displayId}/cycle-after-seconds:
+    get:
+      summary: Get image cycle interval in seconds
+      operationId: getDisplayCycleAfterSeconds
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      responses:
+        200:
+          description: Property retrieved.
+          content:
+            application/json:
+              schema:
+                type: number
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
+    put:
+      summary: Set image cycle interval in seconds
+      operationId: putDisplayCycleAfterSeconds
+      parameters:
+        - $ref: "#/components/parameters/displayId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: integer
+              minimum: 1
+      responses:
+        200:
+          description: Property updated. Other cycling properties are preserved.
+          content:
+            application/json:
+              schema:
+                type: number
+        400:
+          description: Invalid property value.
+        404:
+          description: Display not found.
+        409:
+          description: Display does not support automatic cycling.
+
   /display/{displayId}/image-transformer:
     get:
       operationId: getDisplayImageTransformers

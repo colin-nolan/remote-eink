@@ -2,6 +2,7 @@ import unittest
 from threading import Semaphore
 from time import sleep
 from typing import override
+from unittest.mock import patch
 
 from remote_eink.controllers.cycling import AutoCyclingDisplayController, CyclableDisplayController
 from remote_eink.drivers.base import ListenableDisplayDriver
@@ -139,6 +140,62 @@ class TestAutoCyclingDisplayController(AbstractTest.TestDisplayController[AutoCy
         end_changes = changes
         sleep(display_controller.cycle_image_after_seconds * 25)
         self.assertEqual(end_changes, changes)
+
+    def test_start_after_stop(self):
+        controller = self.display_controller
+        controller.cycle_image_after_seconds = 120
+        controller.start()
+        controller.stop()
+        self.assertFalse(controller.cycle_images)
+        controller.start()
+        controller.start()
+        self.assertTrue(controller.cycle_images)
+        self.assertEqual(1, len(controller._scheduler.get_jobs()))
+
+    def test_interval_rejects_invalid_values_before_mutation(self):
+        controller = self.display_controller
+        controller.cycle_image_after_seconds = 120
+        controller.cycle_images = True
+        job = controller._scheduler.get_jobs()[0]
+        for seconds in (0, -1, True, "60", None, float("nan"), float("inf"), 10**100):
+            with self.subTest(seconds=seconds), self.assertRaises(ValueError):
+                controller.cycle_image_after_seconds = seconds
+            self.assertTrue(controller.cycle_images)
+            self.assertFalse(controller.cycle_images_randomly)
+            self.assertEqual(120, controller.cycle_image_after_seconds)
+            self.assertEqual([job], controller._scheduler.get_jobs())
+
+    def test_boolean_properties_reject_invalid_values(self):
+        controller = self.display_controller
+        for name in ("cycle_images", "cycle_images_randomly"):
+            for value in (0, 1, "true", None):
+                with self.subTest(name=name, value=value), self.assertRaises(ValueError):
+                    setattr(controller, name, value)
+                self.assertFalse(controller.cycle_images)
+                self.assertFalse(controller.cycle_images_randomly)
+
+    def test_interval_supports_fractional_seconds(self):
+        controller = self.display_controller
+        controller.cycle_image_after_seconds = 1.5
+        self.assertFalse(controller.cycle_images)
+        controller.cycle_images = True
+        self.assertEqual(1.5, controller._scheduler.get_jobs()[0].trigger.interval.total_seconds())
+
+    def test_random_cycling_uses_available_images_without_repeating_current_image(self):
+        controller = self.create_display_controller(InMemoryImageStore([WHITE_IMAGE, BLACK_IMAGE]))
+        controller.display(WHITE_IMAGE.identifier)
+        controller.cycle_image_after_seconds = 120
+        controller.cycle_images_randomly = True
+        controller.cycle_images = True
+        with patch("remote_eink.controllers.cycling.random.choice", return_value=BLACK_IMAGE) as choose:
+            self.assertEqual(BLACK_IMAGE, controller.display_next_image())
+        choose.assert_called_once_with([BLACK_IMAGE])
+        self.assertEqual(BLACK_IMAGE, controller.current_image)
+        controller.image_store.remove(WHITE_IMAGE.identifier)
+        self.assertEqual(BLACK_IMAGE, controller.display_next_image())
+        controller.image_store.remove(BLACK_IMAGE.identifier)
+        self.assertIsNone(controller.display_next_image())
+        self.assertIsNone(controller.current_image)
 
 
 # TODO: test `SleepyDisplayController`

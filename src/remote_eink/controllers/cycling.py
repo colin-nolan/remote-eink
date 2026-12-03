@@ -1,10 +1,12 @@
 import contextlib
+import random
 from collections.abc import Sequence
-from typing import override
+from typing import cast, override
 
 from apscheduler.schedulers import SchedulerNotRunningError
 from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.schedulers.base import STATE_RUNNING
+from apscheduler.schedulers.base import STATE_RUNNING, STATE_STOPPED
+from apscheduler.triggers.interval import IntervalTrigger
 
 from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.drivers.base import DisplayDriver
@@ -93,6 +95,44 @@ class AutoCyclingDisplayController(CyclableDisplayController):
     """
 
     DEFAULT_SECONDS_BETWEEN_CYCLE = float(60 * 60)
+    _CYCLING_JOB_ID = "cycle-images"
+
+    @property
+    def cycle_images(self) -> bool:
+        return self._scheduler.state == STATE_RUNNING
+
+    @cycle_images.setter
+    def cycle_images(self, enabled: bool):
+        if enabled:
+            self.start()
+        else:
+            self.stop()
+
+    @property
+    def cycle_images_randomly(self) -> bool:
+        return self._cycle_images_randomly
+
+    @cycle_images_randomly.setter
+    def cycle_images_randomly(self, randomly: bool):
+        self._cycle_images_randomly = randomly
+
+    @property
+    def cycle_image_after_seconds(self) -> float:
+        return self._cycle_image_after_seconds
+
+    @cycle_image_after_seconds.setter
+    def cycle_image_after_seconds(self, seconds: float):
+        """Update the interval, restarting the countdown only if cycling is enabled."""
+        if seconds <= 0:
+            raise ValueError("Cycle interval must be a positive number of seconds")
+        try:
+            # APScheduler accepts fractional seconds despite its integer type annotation.
+            trigger = IntervalTrigger(seconds=cast(int, seconds), timezone=self._scheduler.timezone)
+        except (ValueError, OverflowError) as error:
+            raise ValueError("Cycle interval is outside the supported range") from error
+        if self.cycle_images:
+            self._scheduler.reschedule_job(self._CYCLING_JOB_ID, trigger=trigger)
+        self._cycle_image_after_seconds = seconds
 
     @property
     @override
@@ -116,13 +156,33 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         :param cycle_image_after_seconds: the number of seconds before cycling on to the next image
         """
         super().__init__(driver, image_store, identifier, image_transformers)
-        self.cycle_image_after_seconds = cycle_image_after_seconds
         self._scheduler = BackgroundScheduler()
+        self.cycle_image_after_seconds = cycle_image_after_seconds
+        self._cycle_images_randomly = False
+
+    @override
+    def display_next_image(self) -> Image | None:
+        if not self.cycle_images_randomly:
+            return super().display_next_image()
+        images = self.image_store.list()
+        if not images:
+            self.driver.clear()
+            return None
+        if len(images) > 1 and self.current_image is not None:
+            images = [image for image in images if image.identifier != self.current_image.identifier]
+        image = random.choice(images)
+        self.display(image.identifier)
+        return image
 
     def start(self):
         if self._scheduler.state != STATE_RUNNING:
-            self._scheduler.start()
-            self._scheduler.add_job(self.display_next_image, "interval", seconds=self.cycle_image_after_seconds)
+            self._scheduler.add_job(
+                self.display_next_image, "interval", seconds=self.cycle_image_after_seconds, id=self._CYCLING_JOB_ID
+            )
+            if self._scheduler.state == STATE_STOPPED:
+                self._scheduler.start()
+            else:
+                self._scheduler.resume()
 
     def stop(self):
         self._scheduler.remove_all_jobs()
