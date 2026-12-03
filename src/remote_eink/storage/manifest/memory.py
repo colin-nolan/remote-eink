@@ -43,6 +43,17 @@ class InMemoryManifest(Manifest):
         self._manifest_records[image_id] = ManifestRecord(image_id, image_type, image_metadata, storage_location)
 
     @override
+    def update_metadata(self, image_id: str, image_metadata: ImageMetadata) -> bool:
+        record = self._manifest_records.get(image_id)
+        if record is None:
+            return False
+        # Reassigning an existing key keeps its position in the dict
+        self._manifest_records[image_id] = ManifestRecord(
+            image_id, record.image_type, image_metadata, record.storage_location
+        )
+        return True
+
+    @override
     def remove(self, image_id: str) -> bool:
         try:
             del self._manifest_records[image_id]

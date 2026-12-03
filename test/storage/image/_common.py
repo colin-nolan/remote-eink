@@ -45,6 +45,20 @@ class AbstractTest:
             self.assertIn(BLACK_IMAGE, self.image_store)
             self.assertNotIn(WHITE_IMAGE, self.image_store)
 
+        def test_update_metadata(self):
+            self.image_store.add(WHITE_IMAGE)
+            self.image_store.add(BLACK_IMAGE)
+            order = [image.identifier for image in self.image_store.list()]
+            self.assertTrue(self.image_store.update_metadata(WHITE_IMAGE.identifier, {"rotation": 90}))
+            updated = self.image_store.get(WHITE_IMAGE.identifier)
+            self.assertEqual({"rotation": 90}, updated.metadata)
+            self.assertEqual(WHITE_IMAGE.data, updated.data)
+            self.assertEqual(WHITE_IMAGE.type, updated.type)
+            self.assertEqual(order, [image.identifier for image in self.image_store.list()])
+
+        def test_update_metadata_when_does_not_exist(self):
+            self.assertFalse(self.image_store.update_metadata("does-not-exist", {}))
+
         def test_get_non_existent(self):
             self.assertIsNone(self.image_store.get("does-not-exist"))
 

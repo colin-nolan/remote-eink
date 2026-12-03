@@ -4,7 +4,7 @@ from enum import Enum, auto, unique
 from typing import Any, override
 
 from remote_eink.events import EventListenerController
-from remote_eink.images import FunctionBasedImage, Image, ImageDataReader
+from remote_eink.images import FunctionBasedImage, Image, ImageDataReader, ImageMetadata
 from remote_eink.storage.manifest.base import Manifest, ManifestRecord
 
 
@@ -53,6 +53,15 @@ class ImageStore(Collection[Image], metaclass=ABCMeta):
         """
 
     @abstractmethod
+    def update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        """
+        Replaces the metadata of the image with the given ID, keeping its data and its place in the store.
+        :param image_id: ID of the image to update
+        :param metadata: new metadata for the image
+        :return: `True` if the image was matched and updated, else `False`
+        """
+
+    @abstractmethod
     def remove(self, image_id: str) -> bool:
         """
         Removes the image with the given ID from the collection.
@@ -88,6 +97,15 @@ class BaseImageStore(ImageStore):
         """
         Saves the given image.
         :param image: image to save
+        """
+
+    @abstractmethod
+    def _update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        """
+        Replaces the metadata of the image with the given ID.
+        :param image_id: ID of the image to update
+        :param metadata: new metadata
+        :return: `True` if the image was updated else `False`
         """
 
     @abstractmethod
@@ -130,6 +148,10 @@ class BaseImageStore(ImageStore):
     @override
     def add(self, image: Image):
         self._add(image)
+
+    @override
+    def update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        return self._update_metadata(image_id, metadata)
 
     @override
     def remove(self, image_id: str) -> bool:
@@ -198,6 +220,10 @@ class ManifestBasedImageStore(BaseImageStore, metaclass=ABCMeta):
         self._manifest.add(image.identifier, image.type, image.metadata, storage_location)
 
     @override
+    def _update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        return self._manifest.update_metadata(image_id, metadata)
+
+    @override
     def _remove(self, image_id: str) -> bool:
         manifest_record = self._manifest.get_by_image_id(image_id)
         if not manifest_record:
@@ -232,6 +258,7 @@ class ListenableImageStore(ImageStore):
     class Event(Enum):
         ADD = auto()
         REMOVE = auto()
+        UPDATE = auto()
 
     @override
     def __len__(self) -> int:
@@ -265,6 +292,13 @@ class ListenableImageStore(ImageStore):
     def add(self, image: Image):
         self._image_store.add(image)
         self.event_listeners.call_listeners(ListenableImageStore.Event.ADD, [image])
+
+    @override
+    def update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        updated = self._image_store.update_metadata(image_id, metadata)
+        if updated:
+            self.event_listeners.call_listeners(ListenableImageStore.Event.UPDATE, [image_id])
+        return updated
 
     @override
     def remove(self, image_id: str) -> bool:

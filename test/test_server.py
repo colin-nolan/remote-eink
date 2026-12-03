@@ -1,4 +1,5 @@
 import socket
+import struct
 import time
 import unittest
 from threading import Event, Semaphore, Thread
@@ -94,6 +95,32 @@ class TestRun(AppTestBase):
             for exception in exceptions:
                 raise exception
             pass
+        finally:
+            server.stop()
+
+    def test_requests_abandoned_by_disconnecting_clients_do_not_exhaust_workers(self):
+        from remote_eink.images import FunctionBasedImage
+        from remote_eink.storage.image.memory import InMemoryImageStore
+        from test.storage._common import WHITE_IMAGE
+
+        # Large enough to stream as many chunks and to fill the socket buffers before the client disconnects.
+        image = FunctionBasedImage("large", lambda: WHITE_IMAGE.data * 4096, image_type=WHITE_IMAGE.type)
+        display_controller = create_dummy_display_controller(image_store=InMemoryImageStore([image]))
+        server = start(create_app([display_controller]), interface=_TEST_INTERFACE, port=self.port)
+        try:
+            # More abandoned downloads than there are request workers.
+            for _ in range(12):
+                with socket.create_connection(("127.0.0.1", self.port), timeout=10) as client:
+                    client.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4096)
+                    client.sendall(
+                        f"GET /display/{display_controller.identifier}/image/large/data HTTP/1.1\r\n"
+                        "Host: localhost\r\n\r\n".encode()
+                    )
+                    self.assertTrue(client.recv(1024).startswith(b"HTTP/1.1 200"))
+                    # Reset rather than close gracefully, so the server's next write fails.
+                    client.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, struct.pack("ii", 1, 0))
+            response = run_in_different_process(requests.get, f"{server.url}/display", timeout=10)
+            self.assertEqual(200, response.status_code)
         finally:
             server.stop()
 
@@ -236,3 +263,27 @@ class TestServerFailures(unittest.TestCase):
         finally:
             server.stop(timeout_in_seconds=2)
         self.assertEqual(2, server.server.stop.call_count)
+
+    def test_closing_connection_after_client_disconnect_leaves_nothing_to_flush(self):
+        import gc
+        import sys
+
+        from remote_eink.server import _HTTPConnection
+
+        unraisable = []
+        server_socket, client_socket = socket.socketpair()
+        connection = _HTTPConnection(MagicMock(), server_socket)
+        # Simulate a response write that failed after the client went away, leaving unsent bytes buffered.
+        connection.wfile._write_buf.extend(b"unsent response")
+        client_socket.close()
+        original_hook = sys.unraisablehook
+        sys.unraisablehook = unraisable.append
+        try:
+            connection.close()
+            self.assertTrue(connection.wfile.closed)
+            del connection
+            gc.collect()
+        finally:
+            sys.unraisablehook = original_hook
+            server_socket.close()
+        self.assertEqual([], [hook_args.exc_value for hook_args in unraisable])

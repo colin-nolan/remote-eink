@@ -83,6 +83,13 @@ class DisplayController(metaclass=ABCMeta):
         """
 
     @abstractmethod
+    def redraw(self):
+        """
+        Redraws the image currently on the display, re-applying the image transformers (e.g. after their configuration
+        has changed). Does nothing if no image is displayed.
+        """
+
+    @abstractmethod
     def clear(self):
         """
         Clears the display.
@@ -168,6 +175,10 @@ class SleepyDisplayController(ListenableDisplayController):
     @override
     def display(self, image_id: str):
         self._display_controller.display(image_id)
+
+    @override
+    def redraw(self):
+        self._display_controller.redraw()
 
     @override
     def clear(self):

@@ -4,11 +4,12 @@ import time
 from collections.abc import Collection
 from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Event, Lock, Thread, current_thread
-from typing import Any, cast
+from typing import Any, cast, override
 from uuid import uuid4
 
 from a2wsgi import ASGIMiddleware
-from a2wsgi.asgi_typing import ASGIApp
+from a2wsgi.asgi import ASGIResponder
+from a2wsgi.asgi_typing import ASGIApp, ReceiveEvent, SendEvent
 from connexion.apps.flask import FlaskApp
 from connexion.middleware import MiddlewarePosition
 from flask import Flask, Response, current_app
@@ -22,6 +23,70 @@ from remote_eink.resolver import CustomRestResolver
 OPEN_API_LOCATION = os.path.join(os.path.dirname(os.path.realpath(__file__)), "openapi.yml")
 APP_ID_PROPERTY = "APP_ID"
 DEFAULT_SHUTDOWN_TIMEOUT = 5.0
+
+
+class _ASGIResponder(ASGIResponder):
+    """Let the ASGI app finish when the WSGI server abandons the response (e.g. the client disconnected).
+
+    a2wsgi only hands an ASGI message to the server when the server pulls the next response chunk, so once the server
+    stops iterating, the app waits in send() forever. That pins a request executor worker; after a few disconnects
+    every worker is pinned and the API stops responding. After abandonment, sends are discarded and receives report a
+    disconnect, so the app and its worker run to completion.
+    """
+
+    _DISCONNECT: ReceiveEvent = {"type": "http.disconnect"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._abandoned = False
+
+    async def _acquire_unless_abandoned(self) -> bool:
+        await self.sync_event_set_lock.acquire()
+        if self._abandoned:
+            # Pass the lock on so that every coroutine queued for it also returns.
+            self.sync_event_set_lock.release()
+            return False
+        return True
+
+    @override
+    async def asgi_receive(self) -> ReceiveEvent:
+        if self._abandoned or not await self._acquire_unless_abandoned():
+            return self._DISCONNECT
+        self.sync_event.set({"type": "receive"})
+        return await self.receive_event.wait()
+
+    @override
+    async def asgi_send(self, message: SendEvent) -> None:
+        if self._abandoned or not await self._acquire_unless_abandoned():
+            return
+        self.sync_event.set(message)
+        await self.send_event.wait()
+
+    def _abandon(self):
+        self._abandoned = True
+        # Normally the server thread releases the lock once it consumes a message; it never will now.
+        if self.sync_event_set_lock.locked():
+            self.sync_event_set_lock.release()
+        self.send_event.set_nowait()
+        self.send_event._set(None)
+        self.receive_event._set(self._DISCONNECT)
+
+    @override
+    def __call__(self, environ, start_response):
+        completed = False
+        try:
+            yield from super().__call__(environ, start_response)
+            completed = True
+        finally:
+            # Once the app has shut down, its loop is closed and nothing is left waiting.
+            if not completed and not self.loop.is_closed():
+                self.loop.call_soon_threadsafe(self._abandon)
+
+
+class _ASGIMiddleware(ASGIMiddleware):
+    @override
+    def __call__(self, environ, start_response):
+        return _ASGIResponder(self.app, self.loop, self.wait_time)(environ, start_response)
 
 
 class _MiddlewareExecutor(ThreadPoolExecutor):
@@ -61,7 +126,7 @@ class _MiddlewareRuntime:
         inner_adapter.executor = self.executor
         self.thread = Thread(target=self.loop.run_forever, name="remote-eink-asgi", daemon=True)
         self.thread.start()
-        self.adapter = ASGIMiddleware(cast(ASGIApp, app), loop=self.loop, wait_time=request_timeout)
+        self.adapter = _ASGIMiddleware(cast(ASGIApp, app), loop=self.loop, wait_time=request_timeout)
 
     def close(self, timeout: float):
         deadline = time.monotonic() + timeout

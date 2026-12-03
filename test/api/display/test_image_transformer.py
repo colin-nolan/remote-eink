@@ -1,9 +1,10 @@
 from http import HTTPStatus
 from typing import override
 
+from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.transformers.base import ImageTransformer
 from remote_eink.transformers.simple import SimpleImageTransformer
-from test._common import AppTestBase
+from test._common import AppTestBase, create_image
 
 try:
     from remote_eink.transformers.rotate import RotateConfigurationParameter, RotateImageTransformer
@@ -82,6 +83,59 @@ class TestImageTransformer(AppTestBase):
         self.assertEqual(90.0, image_transformer.angle)
         self.assertEqual(True, image_transformer.expand)
         self.assertEqual("silver", image_transformer.fill_color)
+
+    def _record_draws(self) -> list:
+        draws = []
+        self.display_controller.driver.event_listeners.add_listener(draws.append, ListenableDisplayDriver.Event.DISPLAY)
+        return draws
+
+    def _put_rotation(self, image_transformer, angle):
+        return self.client.put(
+            f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}",
+            json={"configuration": {RotateConfigurationParameter.ANGLE.value: angle}},
+        )
+
+    def test_put_redraws_displayed_image(self):
+        image_transformer = RotateImageTransformer(angle=0.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        image = create_image()
+        self.display_controller.image_store.add(image)
+        self.display_controller.display(image.identifier)
+        draws = self._record_draws()
+
+        result = self._put_rotation(image_transformer, 90.0)
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(1, len(draws))
+        self.assertEqual(image.identifier, draws[0].identifier)
+        # The device itself must have been sent the new image (not only the display event raised)
+        device = self.display_controller.driver._display_driver
+        self.assertEqual(2, device.operations.count("display"))
+        self.assertEqual(image.identifier, self.display_controller.current_image.identifier)
+
+    def test_put_when_nothing_displayed_does_not_draw(self):
+        image_transformer = RotateImageTransformer(angle=0.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        draws = self._record_draws()
+
+        result = self._put_rotation(image_transformer, 90.0)
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual([], draws)
+        self.assertIsNone(self.display_controller.current_image)
+
+    def test_put_invalid_configuration_does_not_redraw(self):
+        image_transformer = RotateImageTransformer(angle=0.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        image = create_image()
+        self.display_controller.image_store.add(image)
+        self.display_controller.display(image.identifier)
+        draws = self._record_draws()
+
+        result = self._put_rotation(image_transformer, "not-a-number")
+
+        self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+        self.assertEqual([], draws)
 
     def test_put_with_invalid_parameter(self):
         result = self.client.put(

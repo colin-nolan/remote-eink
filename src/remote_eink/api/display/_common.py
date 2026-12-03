@@ -9,7 +9,7 @@ from remote_eink import app_data
 from remote_eink.app import APP_ID_PROPERTY
 from remote_eink.controllers.base import DisplayController
 from remote_eink.drivers.base import DisplayDriver
-from remote_eink.images import Image, ImageType
+from remote_eink.images import Image, ImageMetadata, ImageType
 from remote_eink.storage.image.base import ImageStore
 from remote_eink.transformers import ImageTransformer, ImageTransformerSequence
 
@@ -188,6 +188,10 @@ class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
         return self._call_on_remote("display", image_id)
 
     @override
+    def redraw(self):
+        return self._call_on_remote("redraw")
+
+    @override
     def clear(self):
         return self._call_on_remote("clear")
 
@@ -228,6 +232,10 @@ class RemoteThreadImageStore(ImageStore, RemoteThreadBase):
     @override
     def add(self, image: Image):
         return self._call_on_remote("add", image)
+
+    @override
+    def update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        return self._call_on_remote("update_metadata", image_id, metadata)
 
     @override
     def remove(self, image_id: str) -> bool:

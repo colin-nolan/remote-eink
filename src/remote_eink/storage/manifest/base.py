@@ -69,6 +69,15 @@ class Manifest(metaclass=ABCMeta):
         """
 
     @abstractmethod
+    def update_metadata(self, image_id: str, image_metadata: ImageMetadata) -> bool:
+        """
+        Replaces the metadata of the image with the given ID, keeping its place in the manifest.
+        :param image_id: ID of the image
+        :param image_metadata: new metadata for the image
+        :return: `True` if a record was updated else `False` if there is no record for the image
+        """
+
+    @abstractmethod
     def remove(self, image_id: str) -> bool:
         """
         Removes the manifest for the image with the given ID.

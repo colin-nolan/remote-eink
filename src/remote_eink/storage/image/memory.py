@@ -1,7 +1,7 @@
 from collections.abc import Iterable
 from typing import override
 
-from remote_eink.images import Image
+from remote_eink.images import FunctionBasedImage, Image, ImageMetadata
 from remote_eink.storage.image.base import BaseImageStore, ImageAlreadyExistsError
 
 
@@ -33,6 +33,14 @@ class InMemoryImageStore(BaseImageStore):
         if self.get(image.identifier) is not None:
             raise ImageAlreadyExistsError(image.identifier)
         self._images[image.identifier] = image
+
+    @override
+    def _update_metadata(self, image_id: str, metadata: ImageMetadata) -> bool:
+        image = self._images.get(image_id)
+        if image is None:
+            return False
+        self._images[image_id] = FunctionBasedImage(image_id, lambda: image.data, image.type, metadata)
+        return True
 
     @override
     def _remove(self, image_id: str) -> bool:

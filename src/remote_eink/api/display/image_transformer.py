@@ -6,6 +6,7 @@ from flask import Response, make_response
 from marshmallow import Schema, fields
 
 from remote_eink.api.display._common import (
+    RemoteThreadDisplayController,
     RemoteThreadImageTransformerSequence,
     handle_display_controller_not_found_response,
 )
@@ -57,12 +58,14 @@ def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
     if len(unsupported_parameters) > 0:
         return make_response(f"Cannot set parameters: {unsupported_parameters}. ", HTTPStatus.BAD_REQUEST)
 
+    changed = False
     configuration = body.get(_ModifiableParameter.CONFIGURATION.value)
     if configuration is not None:
         try:
             image_transformer.modify_configuration(configuration)
         except InvalidConfigurationError as e:
             return make_response(str(e), HTTPStatus.BAD_REQUEST)
+        changed = True
 
     modified_position = body.get(_ModifiableParameter.POSITION.value)
     if modified_position is not None:
@@ -74,6 +77,11 @@ def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
                 image_transformers.set_position(image_transformer.identifier, modified_position)
             except InvalidPositionError:
                 return make_response(f"Invalid position: {modified_position}", HTTPStatus.BAD_REQUEST)
+            changed = True
+
+    if changed:
+        # Show the effect of the change (e.g. a new rotation angle) on the image currently displayed
+        RemoteThreadDisplayController(displayId).redraw()
 
     return make_response("Configuration updated", HTTPStatus.OK)
 

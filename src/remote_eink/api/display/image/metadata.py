@@ -3,11 +3,10 @@ from http import HTTPStatus
 from flask import make_response
 
 from remote_eink.api.display._common import (
-    ImageTypeToMimeTypes,
     RemoteThreadImageStore,
     handle_display_controller_not_found_response,
 )
-from remote_eink.api.display.image._common import put_image
+from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 
 
 @handle_display_controller_not_found_response
@@ -20,15 +19,10 @@ def search(imageId: str, displayId: str):
 
 @handle_display_controller_not_found_response
 def put(imageId: str, displayId: str, body: dict):
-    image = RemoteThreadImageStore(displayId).get(image_id=imageId)
-    if image is None:
+    rotation = body.get(ROTATION_METADATA_KEY)
+    if rotation is not None and (isinstance(rotation, bool) or not isinstance(rotation, (int, float))):
+        return make_response(f"Image {ROTATION_METADATA_KEY} must be a number", HTTPStatus.BAD_REQUEST)
+    # Updated in place, so the image keeps its data and its position in the store
+    if not RemoteThreadImageStore(displayId).update_metadata(imageId, body):
         return make_response(f"Cannot put metadata as image does not exist: {imageId}", HTTPStatus.NOT_FOUND)
-    return put_image(
-        image_id=imageId,
-        display_id=displayId,
-        # XXX: the backwards-forward conversion of content type is perverse
-        content_type=ImageTypeToMimeTypes[image.type][0],
-        data=image.data,
-        metadata=body,
-        overwrite=True,
-    )
+    return body, HTTPStatus.OK

@@ -1,10 +1,12 @@
 from enum import Enum, unique
 from io import BytesIO
+from types import MappingProxyType
 from typing import Any, override
 
+from PIL import ExifTags, ImageOps
 from PIL import Image as PilImage
 
-from remote_eink.images import FunctionBasedImage, Image
+from remote_eink.images import FunctionBasedImage, Image, ImageMetadata
 from remote_eink.transformers.base import (
     BaseMutableImageTransformer,
     ImageTypeToPillowFormat,
@@ -41,10 +43,17 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         :param fill_color: color for area outside the rotated image
         :return: bytes of rotated image
         """
-        if angle % 360 == 0:
-            return image.data
         image_data = PilImage.open(BytesIO(image.data))
-        image_data = image_data.rotate(angle, expand=expand, fillcolor=fill_color)
+        # Photos (e.g. from phones) often store their pixels sideways with an EXIF tag saying how to turn them upright.
+        # Browsers and photo viewers obey it, so apply it first: the angle is then relative to the upright picture
+        # people see elsewhere (e.g. in the UI), rather than to the stored pixels.
+        oriented = image_data.getexif().get(ExifTags.Base.Orientation, 1) not in (1, None)
+        if angle % 360 == 0 and not oriented:
+            return image.data
+        # Removes the orientation tag once applied, so it cannot be applied again downstream
+        image_data = ImageOps.exif_transpose(image_data)
+        if angle % 360 != 0:
+            image_data = image_data.rotate(angle, expand=expand, fillcolor=fill_color)
         byte_io = BytesIO()
         image_data.save(byte_io, ImageTypeToPillowFormat[image.type])
         return byte_io.getvalue()
@@ -88,7 +97,12 @@ class RotateImageTransformer(BaseMutableImageTransformer):
     def modify_configuration(self, configuration: dict[str, Any]):
         for key, value in configuration.items():
             if key == RotateConfigurationParameter.ANGLE.value:
-                self.angle = float(value)
+                if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+                    raise InvalidConfigurationError(configuration, f"{key} must be a number")
+                try:
+                    self.angle = float(value)
+                except ValueError as e:
+                    raise InvalidConfigurationError(configuration, f"{key} must be a number") from e
             elif key == RotateConfigurationParameter.EXPAND.value:
                 self.expand = value
             elif key == RotateConfigurationParameter.FILL_COLOR.value:
@@ -98,10 +112,24 @@ class RotateImageTransformer(BaseMutableImageTransformer):
 
     @override
     def transform(self, image: Image) -> Image:
+        return self._rotated(image, self.angle)
+
+    def _rotated(self, image: Image, angle: float, metadata: ImageMetadata = MappingProxyType({})) -> Image:
+        """
+        Gets the given image rotated by the given angle, using this transformer's current settings.
+        :param image: image to rotate
+        :param angle: counter clockwise angle (in degrees) to rotate by
+        :param metadata: metadata for the rotated image
+        :return: the rotated image
+        """
+        # The image data is produced lazily, so capture the settings now: reading them later would give an image made
+        # before a configuration change the new settings too (making it compare equal to an image made after it).
+        expand, fill_color = self.expand, self.fill_color
         return FunctionBasedImage(
             image.identifier,
-            lambda: RotateImageTransformer.rotate(image, self.angle, self.expand, self.fill_color),
+            lambda: RotateImageTransformer.rotate(image, angle, expand, fill_color),
             image.type,
+            metadata,
         )
 
 
@@ -122,9 +150,4 @@ class ImageRotationAwareRotateImageTransformer(RotateImageTransformer):
         image_rotation = image.metadata.get(ROTATION_METADATA_KEY, 0)
         if not isinstance(image_rotation, (int, float)):
             raise InvalidConfigurationError("Image rotation must be a number")
-        return FunctionBasedImage(
-            image.identifier,
-            lambda: RotateImageTransformer.rotate(image, self.angle + image_rotation, self.expand, self.fill_color),
-            image.type,
-            image.metadata,
-        )
+        return self._rotated(image, self.angle + image_rotation, image.metadata)

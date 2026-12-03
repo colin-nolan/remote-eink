@@ -5,9 +5,10 @@ from abc import ABCMeta
 from io import BytesIO
 from typing import override
 
+from PIL import ExifTags
 from PIL import Image as PilImage
 
-from remote_eink.images import FunctionBasedImage, Image
+from remote_eink.images import FunctionBasedImage, Image, ImageType
 from remote_eink.transformers.rotate import (
     ROTATION_METADATA_KEY,
     ImageRotationAwareRotateImageTransformer,
@@ -56,6 +57,31 @@ class BaseTest[RotatingImageTransformerType: RotateImageTransformer](
         self.image_transformer.angle = 0
         image = self.image_transformer.transform(WHITE_IMAGE)
         self.assertEqual(WHITE_IMAGE.data, image.data)
+
+    def test_transformed_image_unaffected_by_later_configuration_change(self):
+        self.image_transformer.angle = 0
+        self.image_transformer.expand = True
+        image = self.image_transformer.transform(WHITE_IMAGE)
+        self.image_transformer.modify_configuration({RotateConfigurationParameter.ANGLE.value: 45})
+        self.assertEqual(WHITE_IMAGE.data, image.data)
+        self.assertNotEqual(image, self.image_transformer.transform(WHITE_IMAGE))
+
+    def test_applies_exif_orientation(self):
+        # Stored sideways (20x10) with EXIF orientation 8: shown upright, it is 10x20
+        sideways = PilImage.new("RGB", (20, 10), "red")
+        exif = sideways.getexif()
+        exif[ExifTags.Base.Orientation] = 8
+        data = BytesIO()
+        sideways.save(data, "JPEG", exif=exif)
+        image = FunctionBasedImage("oriented", lambda: data.getvalue(), ImageType.JPG)
+        self.image_transformer.expand = True
+        for angle, expected_size in ((0, (10, 20)), (90, (20, 10)), (180, (10, 20))):
+            with self.subTest(angle=angle):
+                self.image_transformer.angle = angle
+                transformed = PilImage.open(BytesIO(self.image_transformer.transform(image).data))
+                self.assertEqual(expected_size, transformed.size)
+                # Applied once: the result carries no orientation for a viewer to apply again
+                self.assertIn(transformed.getexif().get(ExifTags.Base.Orientation, 1), (1, None))
 
     def test_rotate_no_expand(self):
         self.image_transformer.angle = 90

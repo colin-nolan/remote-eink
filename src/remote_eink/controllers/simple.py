@@ -78,6 +78,7 @@ class SimpleDisplayController(ListenableDisplayController):
         self._display_requested = False
         self._event_listeners = EventListenerController[ListenableDisplayController.Event]()
         self._image_store.event_listeners.add_listener(self._on_remove_image, ListenableImageStore.Event.REMOVE)
+        self._image_store.event_listeners.add_listener(self._on_update_image, ListenableImageStore.Event.UPDATE)
         self._driver.event_listeners.add_listener(self._on_clear, ListenableDisplayDriver.Event.CLEAR)
         self._driver.event_listeners.add_listener(self._on_display, ListenableDisplayDriver.Event.DISPLAY)
 
@@ -87,14 +88,30 @@ class SimpleDisplayController(ListenableDisplayController):
         if image is None:
             raise ImageNotFoundError(image_id)
         if image != self.current_image:
-            transformed_image = self.apply_image_transforms(image)
-            self._display_requested = True
-            try:
-                self.driver.display(transformed_image)
-            finally:
-                self._display_requested = False
-            self._current_image = image
+            self._draw(image)
             logger.info("Display {} updated to image {}", self.identifier, image_id)
+
+    @override
+    def redraw(self):
+        if self.current_image is None:
+            return
+        # Use the stored version, in case the image has changed since it was displayed
+        image = self.image_store.get(self.current_image.identifier) or self.current_image
+        self._draw(image)
+        logger.info("Display {} redrawn with image {}", self.identifier, image.identifier)
+
+    def _draw(self, image: Image):
+        """
+        Transforms the given image and sends it to the display.
+        :param image: image to draw
+        """
+        transformed_image = self.apply_image_transforms(image)
+        self._display_requested = True
+        try:
+            self.driver.display(transformed_image)
+        finally:
+            self._display_requested = False
+        self._current_image = image
 
     @override
     def clear(self):
@@ -114,6 +131,16 @@ class SimpleDisplayController(ListenableDisplayController):
         """
         if self.current_image and self.current_image.identifier == image_id:
             self.driver.clear()
+
+    def _on_update_image(self, image_id: str):
+        """
+        Handler for when an image's metadata has been updated in the image store.
+
+        Redraws the image if it is on the display, as its metadata may change how it is shown (e.g. rotation).
+        :param image_id: ID of the image that has been updated
+        """
+        if self.current_image and self.current_image.identifier == image_id:
+            self.display(image_id)
 
     def _on_clear(self):
         """

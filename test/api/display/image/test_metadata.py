@@ -3,6 +3,7 @@ from http import HTTPStatus
 from io import BytesIO
 
 from remote_eink.images import ImageType
+from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 from test._common import create_image
 from test.api.display.image._common import BaseTestDisplayImage
 
@@ -45,3 +46,38 @@ class TestDisplayImageMetadata(BaseTestDisplayImage):
             content_type="application/json",
         )
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
+
+    def test_put_keeps_image_position(self):
+        images = [create_image() for _ in range(3)]
+        for image in images:
+            self.display_controller.image_store.add(image)
+        order = [image.identifier for image in self.display_controller.image_store.list()]
+        result = self.client.put(
+            f"/display/{self.display_controller.identifier}/image/{order[0]}/metadata",
+            json={ROTATION_METADATA_KEY: 90},
+        )
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(order, [image.identifier for image in self.display_controller.image_store.list()])
+
+    def test_put_redraws_displayed_image(self):
+        self.display_controller.image_store.add(self.image)
+        self.display_controller.display(self.image.identifier)
+        result = self.client.put(
+            f"/display/{self.display_controller.identifier}/image/{self.image.identifier}/metadata",
+            json={ROTATION_METADATA_KEY: 180},
+        )
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(self.image.identifier, self.display_controller.current_image.identifier)
+        self.assertEqual({ROTATION_METADATA_KEY: 180}, self.display_controller.current_image.metadata)
+        self.assertIsNotNone(self.display_controller.driver.image)
+
+    def test_put_rejects_non_numeric_rotation(self):
+        self.display_controller.image_store.add(self.image)
+        for rotation in ("90", True, [90]):
+            with self.subTest(rotation=rotation):
+                result = self.client.put(
+                    f"/display/{self.display_controller.identifier}/image/{self.image.identifier}/metadata",
+                    json={ROTATION_METADATA_KEY: rotation},
+                )
+                self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+        self.assertEqual(self.image.metadata, self.display_controller.image_store.get(self.image.identifier).metadata)

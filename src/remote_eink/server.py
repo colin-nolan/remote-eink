@@ -1,4 +1,5 @@
 import time
+from contextlib import suppress
 from threading import Event, Lock, Semaphore, Thread
 from typing import override
 
@@ -10,6 +11,7 @@ from remote_eink.multiprocess import _validate_timeout
 try:
     import requests
     from cheroot import wsgi
+    from cheroot.server import HTTPConnection
     from flask import Flask
 except ImportError:
     logger.error('"webserver" extra not installed')
@@ -19,7 +21,20 @@ _DEFAULT_START_TIMEOUT = 30.0
 _DEFAULT_STOP_TIMEOUT = 60.0
 
 
+class _HTTPConnection(HTTPConnection):
+    @override
+    def close(self):
+        # Cheroot never closes wfile. If a client disconnected mid-response, its buffer still holds unsent bytes,
+        # which the garbage collector later tries to flush to the closed socket ("Bad file descriptor" noise).
+        # Flush now while the socket is open; if the peer has gone, the data is unsendable, so drop it.
+        with suppress(OSError):
+            self.wfile.close()
+        super().close()
+
+
 class _WSGIServer(wsgi.Server):
+    ConnectionClass = _HTTPConnection
+
     @staticmethod
     @override
     def bind_socket(socket_, bind_addr):

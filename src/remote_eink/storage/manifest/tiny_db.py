@@ -75,6 +75,13 @@ class TinyDbManifest(Manifest):
             database.insert(manifest_record_as_json)
 
     @override
+    def update_metadata(self, image_id: str, image_metadata: ImageMetadata) -> bool:
+        with self._get_database_connection() as database:
+            # Updates the document in place, so it keeps its position
+            updated = database.update({"metadata": dict(image_metadata)}, Query().id == image_id)
+            return len(updated) > 0
+
+    @override
     def remove(self, image_id: str) -> bool:
         with self._get_database_connection() as database:
             deleted = database.remove(Query().id == image_id)
