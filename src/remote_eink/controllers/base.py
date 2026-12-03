@@ -1,13 +1,14 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
 from threading import Timer
-from typing import override
+from typing import Any, override
 
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image
 from remote_eink.storage.image.base import ImageStore
 from remote_eink.transformers import ImageTransformerSequence
+from remote_eink.transformers.base import InvalidConfigurationError
 
 
 class ImageNotFoundError(ValueError):
@@ -74,6 +75,25 @@ class DisplayController(metaclass=ABCMeta):
         :return: sequence of image transformers (first in sequence is applied first)
         """
 
+    @property
+    def configuration(self) -> dict[str, Any]:
+        """
+        Controller's settings in a JSON (or similar) serialisable form. The content is specific to the type of
+        controller: controllers without settings have an empty configuration.
+        :return: controller's configuration
+        """
+        return {}
+
+    def modify_configuration(self, configuration: dict[str, Any]):
+        """
+        Modifies the current configuration using the given configuration. Only the given settings are changed. The
+        change is all-or-nothing: if the configuration is invalid, no setting is changed.
+        :param configuration: configuration in the same form as available through the `configuration` property
+        :raises InvalidConfigurationError: raised if the configuration is invalid
+        """
+        if len(configuration) > 0:
+            raise InvalidConfigurationError(configuration, f"unknown properties: {sorted(configuration)}")
+
     @abstractmethod
     def display(self, image_id: str):
         """
@@ -138,6 +158,10 @@ class SleepyDisplayController(ListenableDisplayController):
     """
 
     @property
+    def display_controller(self) -> ListenableDisplayController:
+        return self._display_controller
+
+    @property
     @override
     def friendly_type_name(self) -> str:
         return f"Sleepy{self._display_controller.friendly_type_name}"
@@ -171,6 +195,15 @@ class SleepyDisplayController(ListenableDisplayController):
     @override
     def event_listeners(self) -> EventListenerController[ListenableDisplayController.Event]:
         return self._display_controller.event_listeners
+
+    @property
+    @override
+    def configuration(self) -> dict[str, Any]:
+        return self._display_controller.configuration
+
+    @override
+    def modify_configuration(self, configuration: dict[str, Any]):
+        self._display_controller.modify_configuration(configuration)
 
     @override
     def display(self, image_id: str):

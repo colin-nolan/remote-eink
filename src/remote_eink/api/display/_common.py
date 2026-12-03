@@ -151,30 +151,6 @@ class RemoteThreadBase:
 
 class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
     @property
-    def cycle_images(self) -> bool:
-        return self._read_on_remote("cycle_images")
-
-    @cycle_images.setter
-    def cycle_images(self, enabled: bool):
-        self._set_on_remote("cycle_images", enabled)
-
-    @property
-    def cycle_images_randomly(self) -> bool:
-        return self._read_on_remote("cycle_images_randomly")
-
-    @cycle_images_randomly.setter
-    def cycle_images_randomly(self, randomly: bool):
-        self._set_on_remote("cycle_images_randomly", randomly)
-
-    @property
-    def cycle_image_after_seconds(self) -> float:
-        return self._read_on_remote("cycle_image_after_seconds")
-
-    @cycle_image_after_seconds.setter
-    def cycle_image_after_seconds(self, seconds: float):
-        self._set_on_remote("cycle_image_after_seconds", seconds)
-
-    @property
     @override
     def friendly_type_name(self) -> str:
         return self._read_on_remote("friendly_type_name")
@@ -206,6 +182,15 @@ class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
 
     def __init__(self, display_id: str):
         super().__init__(display_id, lambda display_controller: display_controller)
+
+    @property
+    @override
+    def configuration(self) -> dict[str, Any]:
+        return self._read_on_remote("configuration")
+
+    @override
+    def modify_configuration(self, configuration: dict[str, Any]):
+        return self._call_on_remote("modify_configuration", configuration)
 
     @override
     def display(self, image_id: str):

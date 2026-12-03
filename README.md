@@ -6,27 +6,70 @@ _A server that can be used to remotely control a display, such as eink screen._
 
 Requires Python 3.14-3.15.
 
-## Cycling settings
+## Controller configuration
 
-For displays using `AutoCyclingDisplayController`, each cycling property has its own `GET` and `PUT` endpoint:
+Every display's controller has a configuration that is read with `GET /display/DISPLAY_ID/controller/configuration`
+and changed with `PATCH` to the same URL. The settings depend on the type of controller; a controller without settings
+has an empty configuration (`{}`) and rejects any setting.
 
-| Endpoint under `/display/DISPLAY_ID` | JSON value |
+`PATCH` takes a JSON object of the settings to change, and returns the full configuration. Omitted settings are
+preserved, `{}` changes nothing, and the update is all-or-nothing: if any setting is invalid or unsupported, the response
+is `400` and none are changed.
+
+For displays using `AutoCyclingDisplayController`, the settings are:
+
+| Setting | Value |
 | --- | --- |
-| `/cycle-images` | `true` to enable cycling, `false` to disable it |
-| `/cycle-randomly` | `true` for random order, `false` for sequential order |
-| `/cycle-after-seconds` | Positive integer number of seconds between images |
+| `cycle_images` | `true` to enable cycling, `false` to disable it |
+| `cycle_images_randomly` | `true` for random order, `false` for sequential order |
+| `cycle_image_after_seconds` | Positive number of seconds between images |
 
-For example, change the cycle time independently:
+For example, change only the cycle time:
 
 ```sh
-curl -X PUT http://localhost:8080/display/DISPLAY_ID/cycle-after-seconds \
+curl -X PATCH http://localhost:8080/display/DISPLAY_ID/controller/configuration \
   -H 'Content-Type: application/json' \
-  -d '120'
+  -d '{"cycle_image_after_seconds": 120}'
 ```
 
-Each endpoint returns its current value. Changing the interval restarts the countdown if cycling is enabled.
-Changing random order preserves the countdown. Updating either value while cycling is disabled keeps it disabled.
-Settings last until the server restarts.
+Changing the interval restarts the countdown if cycling is enabled; changing random order preserves it.
+Updating either value while cycling is disabled keeps it disabled.
+Settings are kept in memory by default. Supply a configuration store to persist them across server restarts.
+
+To support settings in another controller, override `configuration` and `modify_configuration` on
+`DisplayController`.
+
+## Configuration storage
+
+`ConfigurationStore` is a separate key/value store for display settings. It has
+`InMemoryConfigurationStore` and `TinyDbConfigurationStore` implementations. Pass the same store to a
+display's controller and rotation transformer:
+
+```python
+from remote_eink.controllers.cycling import AutoCyclingDisplayController
+from remote_eink.storage.configuration import TinyDbConfigurationStore
+from remote_eink.transformers.rotate import ImageRotationAwareRotateImageTransformer
+
+settings = TinyDbConfigurationStore("configuration.json", namespace="my-frame")
+rotation = ImageRotationAwareRotateImageTransformer(configuration_store=settings)
+controller = AutoCyclingDisplayController(
+    driver,
+    image_store,
+    image_transformers=(rotation,),
+    configuration_store=settings,
+    cycle_image_after_seconds=600,
+    cycle_images=True,
+)
+```
+
+Saved values take precedence over constructor defaults. Changes to cycle time, random order, cycling enabled,
+rotation angle, expansion, fill color, and transformer activation are saved through their existing properties and APIs.
+Each display should use its own store or TinyDB namespace. Transformers within a display use their identifiers
+to separate their settings.
+
+Use `controller.stop()` during shutdown to stop scheduling while preserving the saved cycling preference.
+Set `controller.cycle_images = False` to save a disabled preference. Saved enabled cycling resumes when the
+controller is recreated. The image manifest and image rotation metadata remain in image storage.
 
 ## Legal
 [AGPL v3.0](LICENSE). Copyright 2020, 2021, 2022, 2026 Colin Nolan.

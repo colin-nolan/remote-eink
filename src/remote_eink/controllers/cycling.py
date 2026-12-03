@@ -1,7 +1,7 @@
 import contextlib
 import random
-from collections.abc import Sequence
-from typing import cast, override
+from collections.abc import Callable, Sequence
+from typing import Any, cast, override
 
 from apscheduler.schedulers import SchedulerNotRunningError
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -11,8 +11,10 @@ from apscheduler.triggers.interval import IntervalTrigger
 from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.drivers.base import DisplayDriver
 from remote_eink.images import Image
+from remote_eink.storage.configuration import ConfigurationStore, InMemoryConfigurationStore
 from remote_eink.storage.image.base import ImageStore, ListenableImageStore
 from remote_eink.transformers import DEFAULT_TRANSFORMERS, ImageTransformer
+from remote_eink.transformers.base import InvalidConfigurationError
 
 
 class CyclableDisplayController(SimpleDisplayController):
@@ -96,6 +98,12 @@ class AutoCyclingDisplayController(CyclableDisplayController):
 
     DEFAULT_SECONDS_BETWEEN_CYCLE = float(60 * 60)
     _CYCLING_JOB_ID = "cycle-images"
+    # Settings in the order that they are applied: cycling is enabled last so that it starts with the new interval
+    _CONFIGURATION_VALIDATORS: dict[str, Callable[[AutoCyclingDisplayController, Any], object]] = {
+        "cycle_image_after_seconds": lambda self, value: self._interval_trigger(value),
+        "cycle_images_randomly": lambda self, value: self._require_bool("cycle_images_randomly", value),
+        "cycle_images": lambda self, value: self._require_bool("cycle_images", value),
+    }
 
     @property
     def cycle_images(self) -> bool:
@@ -103,36 +111,73 @@ class AutoCyclingDisplayController(CyclableDisplayController):
 
     @cycle_images.setter
     def cycle_images(self, enabled: bool):
+        self._require_bool("cycle_images", enabled)
         if enabled:
             self.start()
         else:
+            self.configuration_store["cycle_images"] = False
             self.stop()
 
     @property
     def cycle_images_randomly(self) -> bool:
-        return self._cycle_images_randomly
+        return self.configuration_store["cycle_images_randomly"]
 
     @cycle_images_randomly.setter
     def cycle_images_randomly(self, randomly: bool):
-        self._cycle_images_randomly = randomly
+        self._require_bool("cycle_images_randomly", randomly)
+        self.configuration_store["cycle_images_randomly"] = randomly
 
     @property
     def cycle_image_after_seconds(self) -> float:
-        return self._cycle_image_after_seconds
+        return self.configuration_store["cycle_image_after_seconds"]
 
     @cycle_image_after_seconds.setter
     def cycle_image_after_seconds(self, seconds: float):
         """Update the interval, restarting the countdown only if cycling is enabled."""
-        if seconds <= 0:
+        trigger = self._interval_trigger(seconds)
+        self.configuration_store["cycle_image_after_seconds"] = seconds
+        if self.cycle_images:
+            self._scheduler.reschedule_job(self._CYCLING_JOB_ID, trigger=trigger)
+
+    @property
+    @override
+    def configuration(self) -> dict[str, Any]:
+        return {
+            **super().configuration,
+            "cycle_images": self.cycle_images,
+            "cycle_images_randomly": self.cycle_images_randomly,
+            "cycle_image_after_seconds": self.cycle_image_after_seconds,
+        }
+
+    @override
+    def modify_configuration(self, configuration: dict[str, Any]):
+        own = {key: configuration[key] for key in self._CONFIGURATION_VALIDATORS if key in configuration}
+        # Validate everything before changing anything. The superclass rejects (without changing anything) any
+        # settings that are not this controller's own.
+        try:
+            for key, value in own.items():
+                self._CONFIGURATION_VALIDATORS[key](self, value)
+        except ValueError as e:
+            raise InvalidConfigurationError(configuration, f": {e}") from e
+        super().modify_configuration({key: value for key, value in configuration.items() if key not in own})
+        # Enable cycling last so that it starts with the new interval
+        for key in self._CONFIGURATION_VALIDATORS:
+            if key in own:
+                setattr(self, key, own[key])
+
+    def _interval_trigger(self, seconds: float) -> IntervalTrigger:
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or seconds <= 0:
             raise ValueError("Cycle interval must be a positive number of seconds")
         try:
             # APScheduler accepts fractional seconds despite its integer type annotation.
-            trigger = IntervalTrigger(seconds=cast(int, seconds), timezone=self._scheduler.timezone)
+            return IntervalTrigger(seconds=cast(int, seconds), timezone=self._scheduler.timezone)
         except (ValueError, OverflowError) as error:
             raise ValueError("Cycle interval is outside the supported range") from error
-        if self.cycle_images:
-            self._scheduler.reschedule_job(self._CYCLING_JOB_ID, trigger=trigger)
-        self._cycle_image_after_seconds = seconds
+
+    @staticmethod
+    def _require_bool(name: str, value: object):
+        if not isinstance(value, bool):
+            raise ValueError(f"{name} must be a boolean")
 
     @property
     @override
@@ -146,6 +191,9 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         identifier: str | None = None,
         image_transformers: Sequence[ImageTransformer] = DEFAULT_TRANSFORMERS,
         cycle_image_after_seconds: float = DEFAULT_SECONDS_BETWEEN_CYCLE,
+        *,
+        configuration_store: ConfigurationStore | None = None,
+        cycle_images: bool = False,
     ):
         """
         Constructor.
@@ -154,11 +202,19 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         :param identifier: see `CyclableDisplayController.__init__`
         :param image_transformers: see `CyclableDisplayController.__init__`
         :param cycle_image_after_seconds: the number of seconds before cycling on to the next image
+        :param configuration_store: display settings store; saved values take precedence over constructor defaults
+        :param cycle_images: whether to enable cycling when no saved preference exists
         """
         super().__init__(driver, image_store, identifier, image_transformers)
+        self.configuration_store = (
+            configuration_store if configuration_store is not None else InMemoryConfigurationStore()
+        )
         self._scheduler = BackgroundScheduler()
-        self.cycle_image_after_seconds = cycle_image_after_seconds
-        self._cycle_images_randomly = False
+        self.cycle_image_after_seconds = self.configuration_store.get(
+            "cycle_image_after_seconds", cycle_image_after_seconds
+        )
+        self.cycle_images_randomly = self.configuration_store.get("cycle_images_randomly", False)
+        self.cycle_images = self.configuration_store.get("cycle_images", cycle_images)
 
     @override
     def display_next_image(self) -> Image | None:
@@ -175,6 +231,7 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         return image
 
     def start(self):
+        self.configuration_store["cycle_images"] = True
         if self._scheduler.state != STATE_RUNNING:
             self._scheduler.add_job(
                 self.display_next_image, "interval", seconds=self.cycle_image_after_seconds, id=self._CYCLING_JOB_ID
@@ -185,6 +242,7 @@ class AutoCyclingDisplayController(CyclableDisplayController):
                 self._scheduler.resume()
 
     def stop(self):
+        """Stop the scheduler without changing the saved preference for the next startup."""
         self._scheduler.remove_all_jobs()
         with contextlib.suppress(SchedulerNotRunningError):
             self._scheduler.pause()

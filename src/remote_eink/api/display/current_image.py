@@ -24,8 +24,6 @@ def delete(displayId: str):
 
 @handle_display_controller_not_found_response
 def put(displayId: str, body: dict):
-    if not isinstance(body, dict):
-        return f"Body must be a map, got: {body}", HTTPStatus.BAD_REQUEST
     image_id = body.get("id")
     if image_id is None:
         return f'"id" field missing: {body}', HTTPStatus.BAD_REQUEST

@@ -1,3 +1,4 @@
+import math
 from enum import Enum, unique
 from io import BytesIO
 from types import MappingProxyType
@@ -7,6 +8,7 @@ from PIL import ExifTags, ImageOps
 from PIL import Image as PilImage
 
 from remote_eink.images import FunctionBasedImage, Image, ImageMetadata
+from remote_eink.storage.configuration import ConfigurationStore
 from remote_eink.transformers.base import (
     BaseMutableImageTransformer,
     ImageTypeToPillowFormat,
@@ -31,6 +33,30 @@ class RotateImageTransformer(BaseMutableImageTransformer):
     """
     Transformer that rotates the image by a common angle (the rotation on the image itself is ignored).
     """
+
+    @property
+    def angle(self) -> float:
+        return self.configuration_store[self._configuration_key("angle")]
+
+    @angle.setter
+    def angle(self, angle: float):
+        self.configuration_store[self._configuration_key("angle")] = angle
+
+    @property
+    def expand(self) -> bool:
+        return self.configuration_store[self._configuration_key("expand")]
+
+    @expand.setter
+    def expand(self, expand: bool):
+        self.configuration_store[self._configuration_key("expand")] = expand
+
+    @property
+    def fill_color(self) -> str:
+        return self.configuration_store[self._configuration_key("fill_color")]
+
+    @fill_color.setter
+    def fill_color(self, fill_color: str):
+        self.configuration_store[self._configuration_key("fill_color")] = fill_color
 
     @staticmethod
     def rotate(image: Image, angle: float, expand: bool, fill_color: str) -> bytes:
@@ -79,6 +105,8 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         angle: float = 0.0,
         expand: bool = True,
         fill_color: str = "white",
+        *,
+        configuration_store: ConfigurationStore | None = None,
     ):
         """
         Constructor.
@@ -87,28 +115,30 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         :param angle: see `RotateImageTransformer.rotate`
         :param expand: see `RotateImageTransformer.rotate`
         :param fill_color: see `RotateImageTransformer.rotate`
+        :param configuration_store: display settings store; saved values take precedence over defaults
         """
-        super().__init__(identifier, active)
-        self.angle = angle
-        self.expand = expand
-        self.fill_color = fill_color
+        super().__init__(identifier, active, configuration_store=configuration_store)
+        for name, default in (("angle", angle), ("expand", expand), ("fill_color", fill_color)):
+            self.configuration_store.setdefault(self._configuration_key(name), default)
 
     @override
     def modify_configuration(self, configuration: dict[str, Any]):
+        # Validate the whole change before saving any property.
+        values = dict(configuration)
         for key, value in configuration.items():
             if key == RotateConfigurationParameter.ANGLE.value:
                 if isinstance(value, bool) or not isinstance(value, (int, float, str)):
                     raise InvalidConfigurationError(configuration, f"{key} must be a number")
                 try:
-                    self.angle = float(value)
-                except ValueError as e:
+                    values[key] = float(value)
+                except (ValueError, OverflowError) as e:
                     raise InvalidConfigurationError(configuration, f"{key} must be a number") from e
-            elif key == RotateConfigurationParameter.EXPAND.value:
-                self.expand = value
-            elif key == RotateConfigurationParameter.FILL_COLOR.value:
-                self.fill_color = value
-            else:
+                if not math.isfinite(values[key]):
+                    raise InvalidConfigurationError(configuration, f"{key} must be a finite number")
+            elif key not in (RotateConfigurationParameter.EXPAND.value, RotateConfigurationParameter.FILL_COLOR.value):
                 raise InvalidConfigurationError(configuration, f"unknown property: {key}")
+        for key, value in values.items():
+            setattr(self, key, value)
 
     @override
     def transform(self, image: Image) -> Image:

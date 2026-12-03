@@ -48,27 +48,30 @@ paths:
         404:
           description: Display not found.
 
-  /display/{displayId}/cycle-images:
+  /display/{displayId}/controller/configuration:
     get:
-      summary: Get automatic cycling enabled
-      operationId: getDisplayCycleImages
+      summary: Get the configuration of the display's controller
+      operationId: getDisplayControllerConfiguration
+      description: >
+        The content depends on the type of controller. Controllers without settings have an empty configuration.
       parameters:
         - $ref: "#/components/parameters/displayId"
       responses:
         200:
-          description: Property retrieved.
+          description: Controller configuration.
           content:
             application/json:
               schema:
-                type: boolean
+                $ref: "#/components/schemas/ControllerConfiguration"
         404:
           description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
 
-    put:
-      summary: Set automatic cycling enabled
-      operationId: putDisplayCycleImages
+    patch:
+      summary: Update the configuration of the display's controller
+      operationId: patchDisplayControllerConfiguration
+      description: >
+        Only the supplied settings are changed. The update is all-or-nothing: if any setting is invalid or not
+        supported by the controller, none are changed.
       parameters:
         - $ref: "#/components/parameters/displayId"
       requestBody:
@@ -76,107 +79,18 @@ paths:
         content:
           application/json:
             schema:
-              type: boolean
+              $ref: "#/components/schemas/ControllerConfiguration"
       responses:
         200:
-          description: Property updated. Other cycling properties are preserved.
+          description: Configuration updated. Returns the full configuration.
           content:
             application/json:
               schema:
-                type: boolean
+                $ref: "#/components/schemas/ControllerConfiguration"
         400:
-          description: Invalid property value.
+          description: Invalid or unsupported setting.
         404:
           description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
-
-  /display/{displayId}/cycle-randomly:
-    get:
-      summary: Get random cycling order
-      operationId: getDisplayCycleRandomly
-      parameters:
-        - $ref: "#/components/parameters/displayId"
-      responses:
-        200:
-          description: Property retrieved.
-          content:
-            application/json:
-              schema:
-                type: boolean
-        404:
-          description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
-
-    put:
-      summary: Set random cycling order
-      operationId: putDisplayCycleRandomly
-      parameters:
-        - $ref: "#/components/parameters/displayId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: boolean
-      responses:
-        200:
-          description: Property updated. Other cycling properties are preserved.
-          content:
-            application/json:
-              schema:
-                type: boolean
-        400:
-          description: Invalid property value.
-        404:
-          description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
-
-  /display/{displayId}/cycle-after-seconds:
-    get:
-      summary: Get image cycle interval in seconds
-      operationId: getDisplayCycleAfterSeconds
-      parameters:
-        - $ref: "#/components/parameters/displayId"
-      responses:
-        200:
-          description: Property retrieved.
-          content:
-            application/json:
-              schema:
-                type: number
-        404:
-          description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
-
-    put:
-      summary: Set image cycle interval in seconds
-      operationId: putDisplayCycleAfterSeconds
-      parameters:
-        - $ref: "#/components/parameters/displayId"
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: integer
-              minimum: 1
-      responses:
-        200:
-          description: Property updated. Other cycling properties are preserved.
-          content:
-            application/json:
-              schema:
-                type: number
-        400:
-          description: Invalid property value.
-        404:
-          description: Display not found.
-        409:
-          description: Display does not support automatic cycling.
 
   /display/{displayId}/image-transformer:
     get:
@@ -501,6 +415,13 @@ components:
           type: object
           description: Transformer configuration (transformer specific content)
 
+    ControllerConfiguration:
+      type: object
+      description: >
+        Controller specific settings. An automatically cycling controller has `cycle_images` (boolean),
+        `cycle_images_randomly` (boolean) and `cycle_image_after_seconds` (positive number).
+        Changing the interval restarts the countdown if cycling is enabled.
+
     Display:
       type: object
       properties:
@@ -517,12 +438,6 @@ components:
           items:
             $ref: "#/components/schemas/ResourceId"
         orientation:
-          type: integer
-        cycleImages:
-          type: boolean
-        cycleRandomly:
-          type: boolean
-        cycleAfterSeconds:
           type: integer
 
     ImageMetadata:

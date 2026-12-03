@@ -4,6 +4,7 @@ from typing import Any, override
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image, ImageType
+from remote_eink.storage.configuration import ConfigurationStore, InMemoryConfigurationStore
 
 ImageTypeToPillowFormat = {ImageType.BMP: "BMP", ImageType.JPG: "JPEG", ImageType.PNG: "PNG", ImageType.WEBP: "WEBP"}
 assert len(ImageTypeToPillowFormat) == len(ImageType)
@@ -107,26 +108,33 @@ class BaseMutableImageTransformer(ImageTransformer, metaclass=ABCMeta):
     @property
     @override
     def active(self) -> bool:
-        return self._active
+        return self.configuration_store[self._configuration_key("active")]
 
     @active.setter
     @override
     def active(self, active: bool):
-        self._active = active
+        self.configuration_store[self._configuration_key("active")] = active
 
     @property
     @override
     def identifier(self) -> str:
         return self._identifier
 
-    def __init__(self, identifier: str, active: bool = True):
+    def __init__(self, identifier: str, active: bool = True, *, configuration_store: ConfigurationStore | None = None):
         """
         Constructor.
         :param identifier: transformer identifier
         :param active: whether the transformer is active
+        :param configuration_store: settings store; transformer identifiers separate their settings
         """
         self._identifier = identifier
-        self._active = active
+        self.configuration_store = (
+            configuration_store if configuration_store is not None else InMemoryConfigurationStore()
+        )
+        self.configuration_store.setdefault(self._configuration_key("active"), active)
+
+    def _configuration_key(self, name: str) -> str:
+        return f"transformer.{self.identifier}.{name}"
 
 
 class ListenableMutableImageTransformer(ImageTransformer):
