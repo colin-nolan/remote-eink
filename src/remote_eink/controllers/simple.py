@@ -2,6 +2,8 @@ from collections.abc import Sequence
 from typing import override
 from uuid import uuid4
 
+from loguru import logger
+
 from remote_eink.controllers.base import ImageNotFoundError, ListenableDisplayController
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
@@ -92,6 +94,7 @@ class SimpleDisplayController(ListenableDisplayController):
             finally:
                 self._display_requested = False
             self._current_image = image
+            logger.info("Display {} updated to image {}", self.identifier, image_id)
 
     @override
     def clear(self):

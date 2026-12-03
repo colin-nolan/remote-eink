@@ -112,6 +112,7 @@ def run(app: Flask, *, interface: str = "0.0.0.0", port: int = 8080, server: Ser
         wsgi_server = _WSGIServer((interface, port), app)
         server.server = wsgi_server
         wsgi_server.prepare()
+        logger.info("HTTP server listening on {}:{}", interface, wsgi_server.bind_addr[1])
         server.server_set.release()
         signalled = True
         if server._stopping.is_set():
@@ -127,6 +128,8 @@ def run(app: Flask, *, interface: str = "0.0.0.0", port: int = 8080, server: Ser
             server.server_set.release()
         if owns_server:
             server.stop()
+        if signalled:
+            logger.info("HTTP server stopped")
 
 
 def start(

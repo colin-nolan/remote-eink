@@ -5,6 +5,8 @@ from functools import partial
 from types import MappingProxyType
 from typing import Any
 
+from loguru import logger
+
 type Listener = Callable[..., Any]
 type ListenerReturn = Callable[[], Any]
 
@@ -57,6 +59,6 @@ class EventListenerController[EventType]:
                 listener_return = listener(*event_args, **event_kwargs)
                 listener_return_map[listener] = partial(lambda x: x, listener_return)
             except Exception as e:
-                # TODO: log error
+                logger.exception("Event listener failed for event {!r}", event)
                 listener_return_map[listener] = partial(_raiser, e)
         return listener_return_map

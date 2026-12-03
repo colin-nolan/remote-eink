@@ -132,15 +132,16 @@ class RequestSender:
             raise RequestTimeoutError("Timed out waiting for the interprocess request lock")
         try:
             try:
-                logger.debug("Sending interprocess request: {!r}", callable)
                 self._connection.send(payload, deadline)
                 response = self._connection.receive(deadline)
                 result, raised = cloudpickle.loads(response)
             except TimeoutError as error:
                 self.close()
+                logger.warning("Interprocess request timed out after {}s; connection discarded", timeout)
                 raise RequestTimeoutError("Interprocess request timed out; connection discarded") from error
             except Exception as error:
                 self.close()
+                logger.warning("Interprocess communication failed; connection discarded: {}", error)
                 raise CommunicationError(
                     "Interprocess receiver disconnected or returned an invalid response"
                 ) from error
