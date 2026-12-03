@@ -1,12 +1,9 @@
-import logging
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
 from typing import Any, override
 
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image, ImageType
-
-logger = logging.getLogger(__name__)
 
 ImageTypeToPillowFormat = {ImageType.BMP: "BMP", ImageType.JPG: "JPEG", ImageType.PNG: "PNG", ImageType.WEBP: "WEBP"}
 assert len(ImageTypeToPillowFormat) == len(ImageType)

@@ -1,6 +1,7 @@
 import hashlib
 import os
 from collections.abc import Iterable
+from pathlib import Path
 from typing import override
 
 from remote_eink.images import Image, ImageDataReader
@@ -23,34 +24,15 @@ class FileSystemImageStore(ManifestBasedImageStore):
         self._root_directory = root_directory
         if not os.path.exists(self._root_directory):
             os.makedirs(root_directory)
-
-        # self._cache = {}
-        manifest = (
-            manifest if manifest is not None else TinyDbManifest(os.path.join(self._root_directory, "manifest.json"))
-        )
+        if manifest is None:
+            root = Path(self._root_directory)
+            database = root / "manifest.json"
+            if not database.is_file() and any(root.iterdir()):
+                raise ValueError(f"Image directory must be empty unless it contains manifest.json: {root}")
+            manifest = TinyDbManifest(str(database))
+            # Persist the manifest even when the store starts without images.
+            manifest.list()
         super().__init__(images, manifest)
-
-    # # FIXME: putting it in a "cache" is really just a hack to keep the reference alive when held only through a proxy
-    # def get(self, image_id: str) -> Optional[Image]:
-    #     image = super().get(image_id)
-    #     self._cache[image_id] = image
-    #     return image
-    #
-    # # FIXME: putting it in a "cache" is really just a hack to keep the reference alive when held only through a proxy
-    # def add(self, image: Image):
-    #     super().add(image)
-    #     self._cache[image.identifier] = image
-    #
-    # # FIXME: putting it in a "cache" is really just a hack to keep the reference alive when held only through a proxy
-    # def list(self) -> List[Image]:
-    #     images = super().list()
-    #     for i, image in enumerate(images):
-    #         cache_copy = self._cache.get(image.identifier)
-    #         if not cache_copy:
-    #             self._cache[image.identifier] = image
-    #         else:
-    #             images[i] = cache_copy
-    #     return images
 
     @override
     def _get_image_reader(self, storage_location: str) -> ImageDataReader:

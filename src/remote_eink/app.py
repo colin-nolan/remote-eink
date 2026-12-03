@@ -10,8 +10,9 @@ from uuid import uuid4
 from a2wsgi import ASGIMiddleware
 from a2wsgi.asgi_typing import ASGIApp
 from connexion.apps.flask import FlaskApp
+from connexion.middleware import MiddlewarePosition
 from flask import Flask, Response, current_app
-from flask_cors import CORS
+from starlette.middleware.cors import CORSMiddleware
 
 from remote_eink.app_data import AppData, apps_data
 from remote_eink.controllers.base import DisplayController
@@ -139,6 +140,13 @@ def create_app(
     """Create an app with a deadline for each interprocess request."""
     _validate_timeout(request_timeout)
     app = FlaskApp(__name__)
+    app.add_middleware(
+        CORSMiddleware,
+        position=MiddlewarePosition.BEFORE_EXCEPTION,
+        allow_origins=["*"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
     app.add_api(OPEN_API_LOCATION, resolver=CustomRestResolver("remote_eink.api"), strict_validation=False)
     data = AppData(display_controllers, request_timeout=request_timeout)
     try:
@@ -157,7 +165,6 @@ def create_app(
     app.app.extensions["remote_eink_asgi"] = (runtime.loop, runtime.thread)
     app.app.register_error_handler(RequestTimeoutError, lambda error: (str(error), 504))
     app.app.register_error_handler(CommunicationError, lambda error: (str(error), 503))
-    CORS(app.app)
     identifier = str(uuid4())
     app.app.config[APP_ID_PROPERTY] = identifier
     apps_data[identifier] = data

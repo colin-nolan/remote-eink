@@ -1,4 +1,3 @@
-import logging
 import math
 import socket
 import struct
@@ -9,8 +8,8 @@ from multiprocessing import get_context
 from typing import Any
 
 import cloudpickle
+from loguru import logger
 
-logger = logging.getLogger(__name__)
 DEFAULT_REQUEST_TIMEOUT = 30.0
 _HEADER = struct.Struct("!Q")
 
@@ -133,7 +132,7 @@ class RequestSender:
             raise RequestTimeoutError("Timed out waiting for the interprocess request lock")
         try:
             try:
-                logger.debug("Sending interprocess request: %r", callable)
+                logger.debug("Sending interprocess request: {!r}", callable)
                 self._connection.send(payload, deadline)
                 response = self._connection.receive(deadline)
                 result, raised = cloudpickle.loads(response)

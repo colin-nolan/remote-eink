@@ -1,4 +1,3 @@
-import logging
 from enum import Enum, unique
 from io import BytesIO
 from typing import Any, override
@@ -11,9 +10,6 @@ from remote_eink.transformers.base import (
     ImageTypeToPillowFormat,
     InvalidConfigurationError,
 )
-
-_logger = logging.getLogger(__name__)
-
 
 ROTATION_METADATA_KEY = "rotation"
 

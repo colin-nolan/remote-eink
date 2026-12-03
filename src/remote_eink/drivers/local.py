@@ -1,18 +1,16 @@
 import io
-import logging
 import math
-import sys
 import tkinter as tk
-from multiprocessing import Process
+from multiprocessing import Event, Process
 from multiprocessing.connection import Connection, Pipe
-from threading import RLock, Thread
+from multiprocessing.synchronize import Event as ProcessEvent
+from queue import Empty, SimpleQueue
+from threading import Thread
 from typing import override
 
 from PIL import Image, ImageTk
 
 from remote_eink.drivers.base import BaseDisplayDriver
-
-logger = logging.getLogger(__name__)
 
 
 class LocalDisplayDriver(BaseDisplayDriver):
@@ -26,6 +24,7 @@ class LocalDisplayDriver(BaseDisplayDriver):
         super().__init__()
         self._parent_connection, self._child_connection = Pipe()
         self._window_process = None
+        self._stop_requested = Event()
 
     @override
     def _display(self, image_data: bytes):
@@ -46,18 +45,46 @@ class LocalDisplayDriver(BaseDisplayDriver):
     def start(self):
         # Mac (at least) requires UI updates to be made on the main thread. Running the display window as a separate
         # process to separate its need to be on the main.
-        self._window_process = Process(target=_run_local_screen_window, args=(self._child_connection,))
+        self._stop_requested.clear()
+        self._window_process = Process(
+            target=_run_local_screen_window, args=(self._child_connection, self._stop_requested)
+        )
         self._window_process.start()
 
+    def wait_until_closed(self, timeout: float | None = None) -> bool:
+        """Wait for the window process to exit; return False if the timeout expires."""
+        if self._window_process is None:
+            return True
+        self._window_process.join(timeout=timeout)
+        return not self._window_process.is_alive()
+
     def stop(self):
-        if self._window_process:
-            self._parent_connection.send(_LocalScreenWindow.KILL_BYTES)
-            self._window_process.join()
+        if self._window_process is not None:
+            # A separate event also works when the image pipe is full or the GUI has exited.
+            self._stop_requested.set()
+            self._window_process.join(timeout=5)
+            if self._window_process.is_alive():
+                self._window_process.terminate()
+                self._window_process.join(timeout=2)
+            if self._window_process.is_alive():
+                self._window_process.kill()
+                self._window_process.join(timeout=2)
+            if self._window_process.is_alive():
+                raise TimeoutError("Local display process did not stop")
+            self._window_process.close()
+            self._window_process = None
 
 
-def _run_local_screen_window(connection: Connection):
-    screen_window = _LocalScreenWindow(connection)
-    screen_window.run()
+def _run_local_screen_window(connection: Connection, stop_requested: ProcessEvent):
+    screen_window = _LocalScreenWindow(connection, stop_requested=stop_requested)
+    try:
+        screen_window.run()
+    except KeyboardInterrupt:
+        # Ctrl+C reaches both the parent and this GUI process.
+        pass
+    finally:
+        screen_window.stop()
+        connection.close()
 
 
 class _LocalScreenWindow:
@@ -82,39 +109,54 @@ class _LocalScreenWindow:
         communication_pipe: Connection,
         pixel_width: int = DEFAULT_PIXEL_WIDTH,
         pixel_height: int = DEFAULT_PIXEL_HEIGHT,
+        *,
+        stop_requested: ProcessEvent | None = None,
     ):
         super().__init__()
         self._communication_pipe = communication_pipe
         self._pixel_width = pixel_width
         self._pixel_height = pixel_height
         self._window = None
-        self._display_lock = RLock()
+        self._stop_requested = stop_requested if stop_requested is not None else Event()
+        self._requests: SimpleQueue[bytes | None] = SimpleQueue()
 
     def run(self):
-        with self._display_lock:
-            if self._window is None:
-                self._window = _LocalScreenWindow._create_window(self._pixel_width, self._pixel_height)
-        Thread(target=self._handle_display_requests).start()
-        self._window.protocol("WM_DELETE_WINDOW", lambda: print("Close blocked", file=sys.stderr))
+        self._window = self._create_window(self._pixel_width, self._pixel_height)
+        # Pipe reads can block on a partial image; keep them off the Tk thread.
+        Thread(target=self._receive_requests, daemon=True).start()
+        self._window.protocol("WM_DELETE_WINDOW", self.stop)
+        self._window.after(50, self._handle_display_requests)
         self._window.mainloop()
-        print("main loop ended")
 
     def stop(self):
-        with self._display_lock:
-            if self._window is not None:
-                self._window.quit()
+        self._stop_requested.set()
+        if self._window is not None:
+            self._window.destroy()
             self._window = None
 
+    def _receive_requests(self):
+        try:
+            while not self._stop_requested.is_set():
+                self._requests.put(self._communication_pipe.recv())
+        except EOFError, OSError:
+            self._requests.put(None)
+
     def _handle_display_requests(self):
-        while self._window is not None:
-            received = self._communication_pipe.recv()
-            with self._display_lock:
-                if self._window is not None:
-                    if received == _LocalScreenWindow.KILL_BYTES:
-                        self.stop()
-                    else:
-                        self._display(received)
-        print("requests end")
+        if self._stop_requested.is_set():
+            self.stop()
+            return
+        # Limit each batch so a busy sender cannot starve window events.
+        for _ in range(10):
+            try:
+                received = self._requests.get_nowait()
+            except Empty:
+                break
+            if received is None or received == self.KILL_BYTES:
+                self.stop()
+                return
+            self._display(received)
+        if self._window is not None:
+            self._window.after(50, self._handle_display_requests)
 
     def _display(self, image_data: bytes):
         if self._window is None:

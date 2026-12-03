@@ -58,7 +58,6 @@ class Manifest(metaclass=ABCMeta):
         :return: all records
         """
 
-    # TODO: image_type is piece of image_metadata?
     @abstractmethod
     def add(self, image_id: str, image_type: ImageType, image_metadata: ImageMetadata, storage_location: str):
         """

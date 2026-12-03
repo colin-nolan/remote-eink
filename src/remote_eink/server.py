@@ -1,19 +1,18 @@
-import logging
 import time
 from threading import Event, Lock, Semaphore, Thread
 from typing import override
 
+from loguru import logger
+
 from remote_eink.app import DEFAULT_SHUTDOWN_TIMEOUT, destroy_app
 from remote_eink.multiprocess import _validate_timeout
-
-_logger = logging.getLogger(__name__)
 
 try:
     import requests
     from cheroot import wsgi
     from flask import Flask
 except ImportError:
-    _logger.error('"webserver" extra not installed')
+    logger.error('"webserver" extra not installed')
     raise
 
 _DEFAULT_START_TIMEOUT = 30.0
