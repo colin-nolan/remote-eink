@@ -60,7 +60,7 @@ select = ["E", "F", "I", "N", "SIM", "UP"]
 
 # Keep public OpenAPI arguments and unittest lifecycle hooks in their required spelling.
 [tool.ruff.lint.pep8-naming]
-ignore-names = ["displayId", "imageId", "imageTransformerId", "setUp", "tearDown"]
+ignore-names = ["displayId", "imageId", "imageTransformerId", "maxEdge", "setUp", "tearDown"]
 
 [tool.pyright]
 pythonVersion = "3.14"

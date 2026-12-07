@@ -24,14 +24,17 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
         self._closed = True
         self._wake()
 
+    @property
+    def size(self) -> tuple[int, int]:
+        return self._device_driver.info.width, self._device_driver.info.height
+
     @override
     def _display(self, image_data: bytes):
-        size = (self._device_driver.info.width, self._device_driver.info.height)
         with PILImage.open(BytesIO(image_data)) as source:
             image = source.convert("RGBA")
             background = PILImage.new("RGBA", image.size, "white")
             image = PILImage.alpha_composite(background, image).convert("RGB")
-            image = ImageOps.pad(image, size, method=PILImage.Resampling.LANCZOS, color="white")
+            image = ImageOps.pad(image, self.size, method=PILImage.Resampling.LANCZOS, color="white")
             self._device_driver.write(image)
 
     @override

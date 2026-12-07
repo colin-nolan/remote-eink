@@ -87,6 +87,8 @@ class Image(metaclass=ABCMeta):
 
     @override
     def __eq__(self, other: Any) -> bool:
+        if other is self:
+            return True
         if not isinstance(other, Image):
             return False
         if other.identifier != self.identifier:

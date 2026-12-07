@@ -2,6 +2,8 @@ from http import HTTPStatus
 from io import BytesIO
 from uuid import uuid4
 
+from PIL import Image as PilImage
+
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import DataBasedImage, ImageType
 from test._common import create_image
@@ -24,6 +26,43 @@ class TestDisplayImageData(BaseTestDisplayImage):
                 self.assertEqual(HTTPStatus.OK, result.status_code)
                 self.assertIn(result.mimetype, ImageTypeToMimeTypes[image_type])
                 self.assertEqual(display_controller.image_store.get(image.identifier).data, result.data)
+
+    def test_get_with_max_edge(self):
+        with BytesIO() as output:
+            PilImage.new("RGB", (400, 200), "blue").save(output, "PNG")
+            image = DataBasedImage(str(uuid4()), output.getvalue(), ImageType.PNG)
+        self.display_controller.image_store.add(image)
+
+        result = self.client.get(
+            f"/display/{self.display_controller.identifier}/image/{image.identifier}/data?maxEdge=100"
+        )
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual("image/jpeg", result.mimetype)
+        with PilImage.open(BytesIO(result.data)) as returned:
+            self.assertEqual((100, 50), returned.size)
+        self.assertEqual(image.data, self.display_controller.image_store.get(image.identifier).data)
+
+    def test_get_with_max_edge_larger_than_image(self):
+        image = create_image()
+        self.display_controller.image_store.add(image)
+
+        result = self.client.get(
+            f"/display/{self.display_controller.identifier}/image/{image.identifier}/data?maxEdge=100000"
+        )
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(image.data, result.data)
+
+    def test_get_with_invalid_max_edge(self):
+        image = create_image()
+        self.display_controller.image_store.add(image)
+        for max_edge in ("0", "-1", "big"):
+            with self.subTest(max_edge=max_edge):
+                result = self.client.get(
+                    f"/display/{self.display_controller.identifier}/image/{image.identifier}/data?maxEdge={max_edge}"
+                )
+                self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
     def test_get_when_does_not_exist(self):
         controller = self.create_display_controller()

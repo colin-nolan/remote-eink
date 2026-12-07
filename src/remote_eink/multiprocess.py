@@ -10,7 +10,7 @@ from typing import Any
 import cloudpickle
 from loguru import logger
 
-DEFAULT_REQUEST_TIMEOUT = 30.0
+DEFAULT_REQUEST_TIMEOUT = 90.0
 _HEADER = struct.Struct("!Q")
 
 

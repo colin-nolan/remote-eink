@@ -311,6 +311,15 @@ paths:
       parameters:
         - $ref: "#/components/parameters/displayId"
         - $ref: "#/components/parameters/imageId"
+        - name: maxEdge
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          description: >-
+            Maximum length of the image's longest edge, in pixels. A larger image is downsampled, with its EXIF
+            orientation applied, and returned as JPEG (PNG if transparent). The stored image is not changed.
       responses:
         200:
           description: Image retrieved
