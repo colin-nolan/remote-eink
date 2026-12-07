@@ -137,7 +137,57 @@ class BaseMutableImageTransformer(ImageTransformer, metaclass=ABCMeta):
         return f"transformer.{self.identifier}.{name}"
 
 
-class ListenableMutableImageTransformer(ImageTransformer):
+class WrappingImageTransformer(ImageTransformer):
+    """
+    Wraps an image transformer, delegating everything to it.
+
+    Subclasses override the parts they change (e.g. `transform`) and can reach the wrapped transformer as
+    `image_transformer`. The wrapper has the identifier, configuration and active state of the wrapped transformer, so
+    it can stand in for it (e.g. in an `ImageTransformerSequence` or the API).
+    """
+
+    @property
+    @override
+    def active(self) -> bool:
+        return self.image_transformer.active
+
+    @active.setter
+    @override
+    def active(self, active: bool):
+        self.image_transformer.active = active
+
+    @property
+    @override
+    def configuration(self) -> dict[str, Any]:
+        return self.image_transformer.configuration
+
+    @property
+    @override
+    def description(self) -> str:
+        return self.image_transformer.description
+
+    @property
+    @override
+    def identifier(self) -> str:
+        return self.image_transformer.identifier
+
+    def __init__(self, image_transformer: ImageTransformer):
+        """
+        Constructor.
+        :param image_transformer: the image transformer to wrap
+        """
+        self.image_transformer = image_transformer
+
+    @override
+    def modify_configuration(self, configuration: dict[str, Any]):
+        self.image_transformer.modify_configuration(configuration)
+
+    @override
+    def transform(self, image: Image) -> Image:
+        return self.image_transformer.transform(image)
+
+
+class ListenableMutableImageTransformer(WrappingImageTransformer):
     """
     Wraps an image transformer to make it listenable.
     """
@@ -150,44 +200,25 @@ class ListenableMutableImageTransformer(ImageTransformer):
     @property
     @override
     def active(self) -> bool:
-        return self._image_transformer.active
+        return self.image_transformer.active
 
     @active.setter
     @override
     def active(self, active: bool):
-        self._image_transformer.active = active
+        self.image_transformer.active = active
         self.event_listeners.call_listeners(ListenableMutableImageTransformer.Event.ACTIVATE_STATE, [active])
-
-    @property
-    @override
-    def configuration(self) -> dict[str, Any]:
-        return self._image_transformer.configuration
-
-    @property
-    @override
-    def description(self) -> str:
-        return self._image_transformer.description
-
-    @property
-    @override
-    def identifier(self) -> str:
-        return self._image_transformer.identifier
 
     def __init__(self, image_transformer: ImageTransformer):
         """
         Constructor.
         :param image_transformer: the image transformer to wrap
         """
-        self._image_transformer = image_transformer
+        super().__init__(image_transformer)
         self.event_listeners = EventListenerController[ListenableMutableImageTransformer.Event]()
 
     @override
-    def modify_configuration(self, configuration: dict[str, Any]):
-        return self._image_transformer.modify_configuration(configuration)
-
-    @override
     def transform(self, image: Image) -> Image:
-        transformed_image = self._image_transformer.transform(image)
+        transformed_image = self.image_transformer.transform(image)
         self.event_listeners.call_listeners(
             ListenableMutableImageTransformer.Event.TRANSFORM, [image, transformed_image]
         )
