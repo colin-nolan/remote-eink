@@ -1,8 +1,10 @@
 from http import HTTPStatus
+from tempfile import TemporaryDirectory
 from typing import override
 
 from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.transformers.base import ImageTransformer
+from remote_eink.transformers.caching import CachingImageTransformer
 from remote_eink.transformers.simple import SimpleImageTransformer
 from test._common import AppTestBase, create_image
 
@@ -37,6 +39,24 @@ class TestImageTransformer(AppTestBase):
         self.assertCountEqual(
             ({"id": transformer.identifier} for transformer in self.display_controller.image_transformers), result.json
         )
+
+    def test_list_and_get_caching_transformer(self):
+        # Transformers are sent between processes, so must not hold anything that cannot be pickled.
+        cache_directory = TemporaryDirectory()
+        self.addCleanup(cache_directory.cleanup)
+        wrapped = SimpleImageTransformer(configuration={"test": 1}, description="cached", identifier="cached")
+        display_controller = self.create_display_controller(
+            image_transformers=[CachingImageTransformer(wrapped, cache_directory.name, max_bytes=1000)]
+        )
+
+        result = self.client.get(f"/display/{display_controller.identifier}/image-transformer")
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual([{"id": "cached"}], result.json)
+
+        result = self.client.get(f"/display/{display_controller.identifier}/image-transformer/cached")
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual("cached", result.json["description"])
+        self.assertEqual({"test": 1}, result.json["configuration"])
 
     def test_list_when_display_does_not_exist(self):
         result = self.client.get("/display/does-not-exist/image")

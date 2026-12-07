@@ -1,4 +1,5 @@
 import os
+import pickle
 import unittest
 from io import BytesIO
 from tempfile import TemporaryDirectory
@@ -175,6 +176,18 @@ class TestCachingImageTransformer(AbstractTest.TestImageTransformer[CachingImage
         self.assertEqual([], list(self.image_transformer.directory.iterdir()))
         self.image_transformer.transform(WHITE_IMAGE)
         self.assertEqual(2, self.transform_function.call_count)
+
+    def test_can_be_pickled(self):
+        # The API gets transformers from the display's process by pickling them.
+        wrapped = SimpleImageTransformer(_inverted, configuration={"a": 1}, identifier="invert")
+        transformer = CachingImageTransformer(wrapped, self.directory, max_bytes=10**6)
+        transformer.transform(WHITE_IMAGE)
+
+        copy = pickle.loads(pickle.dumps(transformer))
+
+        self.assertEqual(transformer, copy)
+        self.assertEqual(transformer.directory, copy.directory)
+        self.assertEqual(_inverted(WHITE_IMAGE), copy.transform(WHITE_IMAGE))
 
     def test_rejects_negative_maximum_size(self):
         with self.assertRaises(ValueError):

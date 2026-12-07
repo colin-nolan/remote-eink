@@ -5,7 +5,6 @@ from contextlib import suppress
 from os import PathLike
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from threading import Lock
 from typing import Any, override
 
 from loguru import logger
@@ -63,7 +62,6 @@ class CachingImageTransformer(WrappingImageTransformer):
         self._directory.mkdir(parents=True, exist_ok=True)
         self._max_bytes = max_bytes
         self._version = version
-        self._eviction_lock = Lock()
 
     @override
     def transform(self, image: Image) -> Image:
@@ -142,20 +140,22 @@ class CachingImageTransformer(WrappingImageTransformer):
             self._evict(self._max_bytes)
 
     def _evict(self, max_bytes: int):
-        with self._eviction_lock:
-            entries = []
-            for path in self._entries():
-                try:
-                    stat = path.stat()
-                except FileNotFoundError:
-                    continue
-                entries.append((stat.st_mtime, stat.st_size, path))
-            total = sum(size for _, size, _ in entries)
-            for _, size, path in sorted(entries, key=lambda entry: entry[0]):
-                if total <= max_bytes:
-                    break
-                path.unlink(missing_ok=True)
-                total -= size
+        # Without a lock: other threads and processes (e.g. another transformer using the same directory) may remove
+        # entries at the same time, so tolerate entries that have gone. The transformer is also sent between processes
+        # (by pickling), which a lock would prevent.
+        entries = []
+        for path in self._entries():
+            try:
+                stat = path.stat()
+            except FileNotFoundError:
+                continue
+            entries.append((stat.st_mtime, stat.st_size, path))
+        total = sum(size for _, size, _ in entries)
+        for _, size, path in sorted(entries, key=lambda entry: entry[0]):
+            if total <= max_bytes:
+                break
+            path.unlink(missing_ok=True)
+            total -= size
 
     def _entries(self) -> list[Path]:
         return list(self._directory.glob(f"*{_ENTRY_SUFFIX}"))
