@@ -15,7 +15,7 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
     Images are fitted to the panel with white padding, preserving their aspect ratio. Wake is deferred until the next
     write or clear, as required by epdlib's public API.
 
-    Not thread safe.
+    Thread safe (see `BaseDisplayDriver`).
     """
 
     def __init__(self, device_driver: Driver):
@@ -57,9 +57,11 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
         # epdlib wakes on write/clear. Reinitializing after sleep can reset the panel.
 
     def close(self):
-        try:
-            self._device_driver.close()
-        finally:
-            self._closed = True
-            self._sleeping = True
-            self._image = None
+        # Wait for any write in progress rather than closing the device under it.
+        with self._lock:
+            try:
+                self._device_driver.close()
+            finally:
+                self._closed = True
+                self._sleeping = True
+                self._image = None

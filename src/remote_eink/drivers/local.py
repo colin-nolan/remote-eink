@@ -17,7 +17,7 @@ class LocalDisplayDriver(BaseDisplayDriver):
     """
     Local display device driver.
 
-    Not thread safe.
+    Thread safe (see `BaseDisplayDriver`).
     """
 
     def __init__(self):

@@ -1,4 +1,5 @@
 from collections.abc import Sequence
+from time import monotonic
 from typing import override
 from uuid import uuid4
 
@@ -88,8 +89,9 @@ class SimpleDisplayController(ListenableDisplayController):
         if image is None:
             raise ImageNotFoundError(image_id)
         if image != self.current_image:
+            started = monotonic()
             self._draw(image)
-            logger.info("Display {} updated to image {}", self.identifier, image_id)
+            logger.info("Display {} updated to image {} in {:.1f}s", self.identifier, image_id, monotonic() - started)
 
     @override
     def redraw(self):
@@ -97,8 +99,11 @@ class SimpleDisplayController(ListenableDisplayController):
             return
         # Use the stored version, in case the image has changed since it was displayed
         image = self.image_store.get(self.current_image.identifier) or self.current_image
+        started = monotonic()
         self._draw(image)
-        logger.info("Display {} redrawn with image {}", self.identifier, image.identifier)
+        logger.info(
+            "Display {} redrawn with image {} in {:.1f}s", self.identifier, image.identifier, monotonic() - started
+        )
 
     def _draw(self, image: Image):
         """

@@ -1,8 +1,10 @@
 import contextlib
 import random
 from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from typing import Any, cast, override
 
+from apscheduler.jobstores.base import JobLookupError
 from apscheduler.schedulers import SchedulerNotRunningError
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.schedulers.base import STATE_RUNNING, STATE_STOPPED
@@ -234,12 +236,30 @@ class AutoCyclingDisplayController(CyclableDisplayController):
         self.configuration_store["cycle_images"] = True
         if self._scheduler.state != STATE_RUNNING:
             self._scheduler.add_job(
-                self.display_next_image, "interval", seconds=self.cycle_image_after_seconds, id=self._CYCLING_JOB_ID
+                self._cycle, "interval", seconds=self.cycle_image_after_seconds, id=self._CYCLING_JOB_ID
             )
             if self._scheduler.state == STATE_STOPPED:
                 self._scheduler.start()
             else:
                 self._scheduler.resume()
+
+    def _cycle(self):
+        """
+        Moves on to the next image, then schedules the move after it for an interval from now.
+
+        Changing an e-paper display can take longer than the interval. Timing the interval from when the change
+        finished means each image is shown for the whole interval, and the scheduler does not skip (and warn about)
+        runs that come due while a change is still in progress.
+        """
+        # A job removed by `stop` (or replaced by a later `start`) while running is not found: leave it be.
+        with contextlib.suppress(JobLookupError):
+            self._scheduler.pause_job(self._CYCLING_JOB_ID)
+        try:
+            self.display_next_image()
+        finally:
+            next_run_time = datetime.now(self._scheduler.timezone) + timedelta(seconds=self.cycle_image_after_seconds)
+            with contextlib.suppress(JobLookupError):
+                self._scheduler.modify_job(self._CYCLING_JOB_ID, next_run_time=next_run_time)
 
     def stop(self):
         """Stop the scheduler without changing the saved preference for the next startup."""

@@ -1,6 +1,6 @@
 import unittest
 from threading import Semaphore
-from time import sleep
+from time import monotonic, sleep
 from typing import override
 from unittest.mock import patch
 
@@ -140,6 +140,33 @@ class TestAutoCyclingDisplayController(AbstractTest.TestDisplayController[AutoCy
         end_changes = changes
         sleep(display_controller.cycle_image_after_seconds * 25)
         self.assertEqual(end_changes, changes)
+
+    def test_slow_display_is_shown_for_whole_interval_without_skipping(self):
+        # E-paper refreshes can take longer than the interval. The next change should then come an interval after the
+        # last one finished, rather than the scheduler skipping runs that are due while a change is in progress.
+        interval, refresh = 0.1, 0.3
+        refreshes: list[tuple[float, float]] = []
+
+        class SlowDriver(DummyBaseDisplayDriver):
+            @override
+            def _display(self, image_data: bytes):
+                started = monotonic()
+                sleep(refresh)
+                refreshes.append((started, monotonic()))
+
+        controller = AutoCyclingDisplayController(
+            SlowDriver(), InMemoryImageStore([WHITE_IMAGE, BLACK_IMAGE]), cycle_image_after_seconds=interval
+        )
+        self._display_controllers.append(controller)
+
+        with self.assertNoLogs("apscheduler", level="WARNING"):
+            controller.start()
+            sleep(4 * (interval + refresh))
+            controller.stop()
+
+        self.assertGreaterEqual(len(refreshes), 2)
+        for (_, finished), (next_started, _) in zip(refreshes, refreshes[1:], strict=False):
+            self.assertGreaterEqual(next_started - finished, interval * 0.9)
 
     def test_start_after_stop(self):
         controller = self.display_controller

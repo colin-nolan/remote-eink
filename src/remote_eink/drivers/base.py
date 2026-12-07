@@ -1,5 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
+from threading import RLock
 from typing import override
 
 from remote_eink.events import EventListenerController
@@ -64,7 +65,8 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
     """
     Base implementation of a display driver.
 
-    Not thread safe.
+    Thread safe: one thread at a time uses the device, so subclasses' `_display`, `_clear`, `_sleep` and `_wake` are
+    never called concurrently (e.g. by the cycling scheduler, an API request and the sleep timer).
     """
 
     @property
@@ -80,14 +82,15 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
     @image.setter
     @override
     def image(self, image: Image | None):
-        if self.image != image:
-            if self.sleeping:
-                self.wake()
-            if image is not None:
-                self._display(image.data)
-            else:
-                self._clear()
-            self._image = image
+        with self._lock:
+            if self.image != image:
+                if self.sleeping:
+                    self.wake()
+                if image is not None:
+                    self._display(image.data)
+                else:
+                    self._clear()
+                self._image = image
 
     def __init__(self, sleeping: bool = False, image: Image | None = None):
         """
@@ -95,28 +98,33 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         :param sleeping: whether the device is currently sleeping.
         :param image: image to display initially
         """
+        # Re-entrant, as displaying wakes the device first.
+        self._lock = RLock()
         self._sleeping = sleeping
         self._image = None
         self.image = image
 
     @override
     def clear(self):
-        if self.sleeping:
-            self.wake()
-        self._clear()
-        self._image = None
+        with self._lock:
+            if self.sleeping:
+                self.wake()
+            self._clear()
+            self._image = None
 
     @override
     def sleep(self):
-        if not self.sleeping:
-            self._sleep()
-            self._sleeping = True
+        with self._lock:
+            if not self.sleeping:
+                self._sleep()
+                self._sleeping = True
 
     @override
     def wake(self):
-        if self.sleeping:
-            self._wake()
-            self._sleeping = False
+        with self._lock:
+            if self.sleeping:
+                self._wake()
+                self._sleeping = False
 
     @abstractmethod
     def _display(self, image_data: bytes):

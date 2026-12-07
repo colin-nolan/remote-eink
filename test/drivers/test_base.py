@@ -1,5 +1,7 @@
 import unittest
 from abc import abstractmethod
+from threading import Event, Thread
+from time import sleep
 from typing import override
 from unittest.mock import MagicMock
 
@@ -106,6 +108,51 @@ class TestBaseDisplayDriver(AbstractTest.TestDisplayDriver[BaseDisplayDriver], u
             display_driver.clear()
         self.assertEqual(["clear"], display_driver.operations)
         self.assertEqual(WHITE_IMAGE, display_driver.image)
+
+
+class TestBaseDisplayDriverThreadSafety(unittest.TestCase):
+    def test_one_thread_uses_the_device_at_a_time(self):
+        # E.g. the cycling scheduler, an API request and the sleep timer can all use the driver at once.
+        in_use = Event()
+        overlaps = []
+
+        class SlowDriver(DummyBaseDisplayDriver):
+            def _use(self, operation: str):
+                if in_use.is_set():
+                    overlaps.append(operation)
+                in_use.set()
+                sleep(0.05)
+                in_use.clear()
+
+            @override
+            def _display(self, image_data: bytes):
+                self._use("display")
+
+            @override
+            def _clear(self):
+                self._use("clear")
+
+            @override
+            def _sleep(self):
+                self._use("sleep")
+
+            @override
+            def _wake(self):
+                self._use("wake")
+
+        driver = SlowDriver()
+        threads = [
+            Thread(target=lambda: driver.display(WHITE_IMAGE)),
+            Thread(target=lambda: driver.display(BLACK_IMAGE)),
+            Thread(target=driver.clear),
+            Thread(target=driver.sleep),
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=10)
+
+        self.assertEqual([], overlaps)
 
 
 class TestListenableDisplayDriver(AbstractTest.TestDisplayDriver[ListenableDisplayDriver], unittest.TestCase):
