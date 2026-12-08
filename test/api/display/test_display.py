@@ -1,7 +1,10 @@
 import unittest
 from http import HTTPStatus
+from threading import Event, Thread
+from unittest.mock import patch
 
 from test._common import AppTestBase
+from test.drivers._common import DummyBaseDisplayDriver
 
 
 class TestDisplayApi(AppTestBase):
@@ -32,6 +35,28 @@ class TestDisplayApi(AppTestBase):
             (image.identifier for image in display_controller.image_store.list()),
             (image["id"] for image in result.json["images"]),
         )
+        self.assertIs(False, result.json["drawing"])
+
+    def test_get_while_drawing(self):
+        display_controller = self.create_display_controller(number_of_images=1)
+        image_id = display_controller.image_store.list()[0].identifier
+        started, finish = Event(), Event()
+
+        def draw(driver, image_data):
+            started.set()
+            finish.wait(timeout=10)
+
+        # As when the frame draws by itself (e.g. when cycling), in another thread.
+        with patch.object(DummyBaseDisplayDriver, "_display", draw):
+            thread = Thread(target=display_controller.display, args=(image_id,))
+            thread.start()
+            try:
+                self.assertTrue(started.wait(timeout=10))
+                self.assertIs(True, self.client.get(f"/display/{display_controller.identifier}").json["drawing"])
+            finally:
+                finish.set()
+                thread.join(timeout=10)
+        self.assertIs(False, self.client.get(f"/display/{display_controller.identifier}").json["drawing"])
 
     def test_get_not_exist(self):
         result = self.client.get("/display/does-not-exist")

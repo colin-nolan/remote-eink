@@ -340,6 +340,14 @@ paths:
             `original` (default) returns the stored image. `screen` returns, as PNG, the pixels that the display
             device would be given were the image displayed now: with the active image transformers applied, then
             fitted and reduced to the colours of the screen by the display driver. Nothing is displayed.
+        - name: v
+          in: query
+          required: false
+          schema:
+            type: string
+          description: >-
+            Ignored. Lets a client ask again for data that may have changed (such as the screen view, after the image
+            transformers' settings change) rather than use a copy it stored.
       responses:
         200:
           description: Image retrieved
@@ -476,6 +484,12 @@ components:
             $ref: "#/components/schemas/ResourceId"
         orientation:
           type: integer
+        drawing:
+          type: boolean
+          readOnly: true
+          description: >-
+            Whether the display device is drawing (or clearing) its screen right now, which can take seconds on
+            e-paper.
 
     ImageMetadata:
       type: object

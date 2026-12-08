@@ -1,4 +1,5 @@
 from abc import ABCMeta, abstractmethod
+from contextlib import contextmanager
 from enum import Enum, auto, unique
 from threading import RLock
 from typing import override
@@ -19,6 +20,15 @@ class DisplayDriver(metaclass=ABCMeta):
         Get whether the device is sleeping.
         :return: whether the device is sleeping
         """
+
+    @property
+    def drawing(self) -> bool:
+        """
+        Gets whether the device is drawing (or clearing) its display right now, which can take a while (e.g. seconds,
+        for e-paper).
+        :return: whether the device is drawing (by default, never)
+        """
+        return False
 
     @property
     @abstractmethod
@@ -95,11 +105,17 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
             if self.image != image:
                 if self.sleeping:
                     self.wake()
-                if image is not None:
-                    self._display(image.data)
-                else:
-                    self._clear()
+                with self._drawing_on_device():
+                    if image is not None:
+                        self._display(image.data)
+                    else:
+                        self._clear()
                 self._image = image
+
+    @property
+    @override
+    def drawing(self) -> bool:
+        return self._drawing
 
     def __init__(self, sleeping: bool = False, image: Image | None = None):
         """
@@ -109,6 +125,8 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         """
         # Re-entrant, as displaying wakes the device first.
         self._lock = RLock()
+        # Read without the lock, so that whether the device is drawing can be seen while it does.
+        self._drawing = False
         self._sleeping = sleeping
         self._image = None
         self.image = image
@@ -118,8 +136,20 @@ class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
         with self._lock:
             if self.sleeping:
                 self.wake()
-            self._clear()
+            with self._drawing_on_device():
+                self._clear()
             self._image = None
+
+    @contextmanager
+    def _drawing_on_device(self):
+        """
+        Marks the device as drawing for the duration (call with the lock held).
+        """
+        self._drawing = True
+        try:
+            yield
+        finally:
+            self._drawing = False
 
     @override
     def sleep(self):
@@ -177,6 +207,11 @@ class ListenableDisplayDriver(DisplayDriver):
     @override
     def sleeping(self) -> bool:
         return self._display_driver.sleeping
+
+    @property
+    @override
+    def drawing(self) -> bool:
+        return self._display_driver.drawing
 
     @property
     @override

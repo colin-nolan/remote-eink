@@ -266,6 +266,11 @@ class RemoteThreadDisplayDriver(DisplayDriver, RemoteThreadBase):
 
     @property
     @override
+    def drawing(self) -> bool:
+        return self._read_on_remote("drawing")
+
+    @property
+    @override
     def image(self) -> Image | None:
         return self._read_on_remote("image")
 

@@ -160,6 +160,62 @@ class TestBaseDisplayDriverThreadSafety(unittest.TestCase):
         self.assertEqual([], overlaps)
 
 
+class TestBaseDisplayDriverDrawing(unittest.TestCase):
+    def test_drawing_only_while_the_device_draws_or_clears(self):
+        seen = []
+
+        class RecordingDriver(DummyBaseDisplayDriver):
+            @override
+            def _display(self, image_data: bytes):
+                seen.append(("display", self.drawing))
+
+            @override
+            def _clear(self):
+                seen.append(("clear", self.drawing))
+
+            @override
+            def _wake(self):
+                seen.append(("wake", self.drawing))
+
+        driver = RecordingDriver(sleeping=True)
+        self.assertFalse(driver.drawing)
+        driver.display(WHITE_IMAGE)
+        self.assertFalse(driver.drawing)
+        driver.clear()
+        self.assertEqual([("wake", False), ("display", True), ("clear", True)], seen)
+        self.assertFalse(driver.drawing)
+
+    def test_not_drawing_after_the_device_fails(self):
+        driver = DummyBaseDisplayDriver(image=WHITE_IMAGE)
+        driver.clear_error = RuntimeError("Clear failed")
+        with self.assertRaises(RuntimeError):
+            driver.clear()
+        self.assertFalse(driver.drawing)
+
+    def test_drawing_can_be_seen_from_another_thread_while_drawing(self):
+        started, finish = Event(), Event()
+
+        class SlowDriver(DummyBaseDisplayDriver):
+            @override
+            def _display(self, image_data: bytes):
+                started.set()
+                finish.wait(timeout=10)
+
+        driver = SlowDriver()
+        thread = Thread(target=driver.display, args=(WHITE_IMAGE,))
+        thread.start()
+        self.assertTrue(started.wait(timeout=10))
+        self.assertTrue(driver.drawing)
+        finish.set()
+        thread.join(timeout=10)
+        self.assertFalse(driver.drawing)
+
+    def test_listenable_driver_reports_underlying_drawing(self):
+        underlying = DummyBaseDisplayDriver()
+        underlying._drawing = True
+        self.assertTrue(ListenableDisplayDriver(underlying).drawing)
+
+
 class TestListenableDisplayDriver(AbstractTest.TestDisplayDriver[ListenableDisplayDriver], unittest.TestCase):
     """
     Tests for `ListenableDisplayDriver`.

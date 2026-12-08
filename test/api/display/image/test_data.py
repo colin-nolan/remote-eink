@@ -100,6 +100,10 @@ class TestDisplayImageData(BaseTestDisplayImage):
         self.assertEqual("image/png", result.mimetype)
         self.assertEqual(BLACK_IMAGE.data, result.data)
         self.assertEqual("no-cache", result.headers["Cache-Control"])
+
+        # A different address for the same view, so that a client asks again rather than using a stored copy.
+        again = self.client.get(f"/display/{controller.identifier}/image/{WHITE_IMAGE.identifier}/data?view=screen&v=2")
+        self.assertEqual(BLACK_IMAGE.data, again.data)
         # Nothing is displayed.
         self.assertIsNone(controller.current_image)
 

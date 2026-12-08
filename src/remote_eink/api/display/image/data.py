@@ -16,7 +16,10 @@ from remote_eink.transformers.resize import resize_for_viewing
 
 
 @handle_display_controller_not_found_response
-def search(imageId: str, displayId: str, maxEdge: int | None = None, view: str = "original") -> Response:
+def search(
+    imageId: str, displayId: str, maxEdge: int | None = None, view: str = "original", v: str | None = None
+) -> Response:
+    # `v` is only there to make the address differ (see the API specification), so is not used.
     if view == "screen":
         return _search_screen(imageId, displayId, maxEdge)
 
