@@ -82,12 +82,12 @@ class TestImageTransformer(AppTestBase):
         result = self.client.get(f"/display/{self.display_controller.identifier}/image-transformer/does-not-exist")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
 
-    def test_put(self):
+    def test_patch(self):
         image_transformer = RotateImageTransformer(angle=0.0, expand=False, fill_color="green")
         self.display_controller.image_transformers.add(image_transformer)
         assert image_transformer in self.display_controller.image_transformers
 
-        result = self.client.put(
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}",
             json={
                 "configuration": {
@@ -109,13 +109,13 @@ class TestImageTransformer(AppTestBase):
         self.display_controller.driver.event_listeners.add_listener(draws.append, ListenableDisplayDriver.Event.DISPLAY)
         return draws
 
-    def _put_rotation(self, image_transformer, angle):
-        return self.client.put(
+    def _patch_rotation(self, image_transformer, angle):
+        return self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}",
             json={"configuration": {RotateConfigurationParameter.ANGLE.value: angle}},
         )
 
-    def test_put_redraws_displayed_image(self):
+    def test_patch_redraws_displayed_image(self):
         image_transformer = RotateImageTransformer(angle=0.0)
         self.display_controller.image_transformers.add(image_transformer)
         image = create_image()
@@ -123,7 +123,7 @@ class TestImageTransformer(AppTestBase):
         self.display_controller.display(image.identifier)
         draws = self._record_draws()
 
-        result = self._put_rotation(image_transformer, 90.0)
+        result = self._patch_rotation(image_transformer, 90.0)
 
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual(1, len(draws))
@@ -133,18 +133,117 @@ class TestImageTransformer(AppTestBase):
         self.assertEqual(2, device.operations.count("display"))
         self.assertEqual(image.identifier, self.display_controller.current_image.identifier)
 
-    def test_put_when_nothing_displayed_does_not_draw(self):
+    def _patch(self, image_transformer, body):
+        return self.client.patch(
+            f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}",
+            json=body,
+        )
+
+    def test_patch_changes_only_configuration_given(self):
+        # The simple transformer replaces its whole configuration when modified: the API must merge.
+        image_transformer = SimpleImageTransformer(configuration={"a": 1, "b": 2}, identifier="simple")
+        self.display_controller.image_transformers.add(image_transformer)
+
+        result = self._patch(image_transformer, {"configuration": {"b": 3, "c": 4}})
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual({"a": 1, "b": 3, "c": 4}, image_transformer.configuration)
+
+    def test_patch_empty_configuration_changes_nothing(self):
+        image_transformer = SimpleImageTransformer(configuration={"a": 1}, identifier="simple")
+        self.display_controller.image_transformers.add(image_transformer)
+
+        result = self._patch(image_transformer, {"configuration": {}})
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual({"a": 1}, image_transformer.configuration)
+
+    def test_patch_rejects_configuration_that_is_not_an_object(self):
+        image_transformer = SimpleImageTransformer(configuration={"a": 1}, identifier="simple")
+        self.display_controller.image_transformers.add(image_transformer)
+        for configuration in ([1], "a", 1):
+            with self.subTest(configuration=configuration):
+                result = self._patch(image_transformer, {"configuration": configuration})
+                self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+                self.assertEqual({"a": 1}, image_transformer.configuration)
+
+    def test_put_is_not_supported(self):
+        result = self.client.put(
+            f"/display/{self.display_controller.identifier}/image-transformer/{self.image_transformer.identifier}",
+            json={"active": False},
+        )
+        self.assertEqual(HTTPStatus.METHOD_NOT_ALLOWED, result.status_code)
+        self.assertTrue(self.image_transformer.active)
+
+    def test_patch_active(self):
+        image_transformer = RotateImageTransformer(angle=90.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        image = create_image()
+        self.display_controller.image_store.add(image)
+        self.display_controller.display(image.identifier)
+        draws = self._record_draws()
+
+        result = self._patch(image_transformer, {"active": False})
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertFalse(image_transformer.active)
+        self.assertEqual(1, len(draws))
+        get = self.client.get(
+            f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}"
+        )
+        self.assertFalse(get.json["active"])
+
+        result = self._patch(image_transformer, {"active": True})
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertTrue(image_transformer.active)
+        self.assertEqual(2, len(draws))
+
+    def test_patch_unchanged_active_does_not_draw(self):
+        image_transformer = RotateImageTransformer(angle=90.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        image = create_image()
+        self.display_controller.image_store.add(image)
+        self.display_controller.display(image.identifier)
+        draws = self._record_draws()
+
+        result = self._patch(image_transformer, {"active": True})
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual([], draws)
+
+    def test_patch_invalid_active_changes_nothing(self):
+        image_transformer = RotateImageTransformer(angle=0.0)
+        self.display_controller.image_transformers.add(image_transformer)
+        for value in ("false", 0, 1, [], {}):
+            with self.subTest(active=value):
+                result = self._patch(
+                    image_transformer,
+                    {"active": value, "configuration": {RotateConfigurationParameter.ANGLE.value: 90}},
+                )
+                self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+                self.assertTrue(image_transformer.active)
+                self.assertEqual(0.0, image_transformer.angle)
+
+    def test_patch_active_with_invalid_configuration_changes_nothing(self):
+        image_transformer = RotateImageTransformer(angle=0.0)
+        self.display_controller.image_transformers.add(image_transformer)
+
+        result = self._patch(image_transformer, {"active": False, "configuration": {"unknown": 1}})
+
+        self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+        self.assertTrue(image_transformer.active)
+
+    def test_patch_when_nothing_displayed_does_not_draw(self):
         image_transformer = RotateImageTransformer(angle=0.0)
         self.display_controller.image_transformers.add(image_transformer)
         draws = self._record_draws()
 
-        result = self._put_rotation(image_transformer, 90.0)
+        result = self._patch_rotation(image_transformer, 90.0)
 
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual([], draws)
         self.assertIsNone(self.display_controller.current_image)
 
-    def test_put_invalid_configuration_does_not_redraw(self):
+    def test_patch_invalid_configuration_does_not_redraw(self):
         image_transformer = RotateImageTransformer(angle=0.0)
         self.display_controller.image_transformers.add(image_transformer)
         image = create_image()
@@ -152,57 +251,57 @@ class TestImageTransformer(AppTestBase):
         self.display_controller.display(image.identifier)
         draws = self._record_draws()
 
-        result = self._put_rotation(image_transformer, "not-a-number")
+        result = self._patch_rotation(image_transformer, "not-a-number")
 
         self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
         self.assertEqual([], draws)
 
-    def test_put_with_invalid_parameter(self):
-        result = self.client.put(
+    def test_patch_with_invalid_parameter(self):
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{self.image_transformer.identifier}",
             json={"invalid-config-property": True},
         )
         self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
-    def test_put_with_invalid_configuration_parameters(self):
-        result = self.client.put(
+    def test_patch_with_invalid_configuration_parameters(self):
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{self.image_transformer.identifier}",
             json={"configuration": {"invalid-config-property": True}},
         )
         self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
-    def test_put_with_mix_valid_invalid_configuration_parameters(self):
+    def test_patch_with_mix_valid_invalid_configuration_parameters(self):
         image_transformer = self.image_transformers[0]
         image_transformer._configuration = {}
         assert image_transformer.configuration == {}
-        result = self.client.put(
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer.identifier}",
             json={"configuration": {"invalid-config-property": True, "valid": False}},
         )
         self.assertEqual({}, image_transformer.configuration)
         self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
-    def test_put_position_change(self):
+    def test_patch_position_change(self):
         first = self.display_controller.image_transformers[0]
         assert self.display_controller.image_transformers.get_position(first) == 0
-        result = self.client.put(
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{first.identifier}", json={"position": 2}
         )
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual(2, self.display_controller.image_transformers.get_position(first))
 
-    def test_put_position_no_change(self):
+    def test_patch_position_no_change(self):
         first = self.display_controller.image_transformers[0]
         assert self.display_controller.image_transformers.get_position(first) == 0
-        result = self.client.put(
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{first.identifier}", json={"position": 0}
         )
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual(0, self.display_controller.image_transformers.get_position(first))
 
-    def test_put_position_beyond_end(self):
+    def test_patch_position_beyond_end(self):
         image_transformer_id = self.display_controller.image_transformers[1].identifier
-        result = self.client.put(
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/{image_transformer_id}",
             json={"position": len(self.display_controller.image_transformers) + 10},
         )
@@ -212,8 +311,8 @@ class TestImageTransformer(AppTestBase):
             self.display_controller.image_transformers.get_position(image_transformer_id),
         )
 
-    def test_put_position_before_start(self):
-        result = self.client.put(
+    def test_patch_position_before_start(self):
+        result = self.client.patch(
             f"/display/{self.display_controller.identifier}/image-transformer/"
             f"{self.display_controller.image_transformers[1].identifier}",
             json={"position": -1},

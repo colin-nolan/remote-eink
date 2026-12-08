@@ -122,9 +122,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/ImageTransformer"
 
-    put:
-      summary: Updates the configuration of an image transformer
-      operationId: putDisplayImageTransformer
+    patch:
+      summary: Updates an image transformer
+      description: >-
+        Changes the transformer's configuration, whether it is active, and/or its position. Only the properties given
+        are changed, and only the configuration settings given: others keep their values. The image on the display is
+        redrawn to show the change.
+      operationId: patchDisplayImageTransformer
       parameters:
         - $ref: "#/components/parameters/displayId"
         - $ref: "#/components/parameters/imageTransformerId"
@@ -136,6 +140,10 @@ paths:
       responses:
         200:
           description: Configuration updated.
+        400:
+          description: Invalid configuration, active state or position.
+        404:
+          description: Display or image transformer not found.
 
   /display/{displayId}/current-image:
     get:

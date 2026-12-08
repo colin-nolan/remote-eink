@@ -41,7 +41,7 @@ def get(displayId: str, imageTransformerId: str) -> Response:
 
 
 @handle_display_controller_not_found_response
-def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
+def patch(displayId: str, imageTransformerId: str, body: dict) -> Response:
     image_transformers = RemoteThreadImageTransformerSequence(displayId)
     try:
         # Both should be in try block as it's possible for it to be removed mid-operation due to the lack of lock
@@ -58,13 +58,25 @@ def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
     if len(unsupported_parameters) > 0:
         return make_response(f"Cannot set parameters: {unsupported_parameters}. ", HTTPStatus.BAD_REQUEST)
 
+    # Check what can be checked before changing anything.
+    active = body.get(_ModifiableParameter.ACTIVE.value)
+    if active is not None and not isinstance(active, bool):
+        return make_response(f"Active must be a boolean: {active}", HTTPStatus.BAD_REQUEST)
+
     changed = False
     configuration = body.get(_ModifiableParameter.CONFIGURATION.value)
-    if configuration is not None:
+    if configuration is not None and not isinstance(configuration, dict):
+        return make_response(f"Configuration must be an object: {configuration}", HTTPStatus.BAD_REQUEST)
+    if configuration:
         try:
-            image_transformer.modify_configuration(configuration)
+            # Change only the settings given, whether or not the transformer itself treats changes as partial.
+            image_transformer.modify_configuration({**image_transformer.configuration, **configuration})
         except InvalidConfigurationError as e:
             return make_response(str(e), HTTPStatus.BAD_REQUEST)
+        changed = True
+
+    if active is not None and active != image_transformer.active:
+        image_transformer.active = active
         changed = True
 
     modified_position = body.get(_ModifiableParameter.POSITION.value)
@@ -80,7 +92,7 @@ def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
             changed = True
 
     if changed:
-        # Show the effect of the change (e.g. a new rotation angle) on the image currently displayed
+        # Show the effect of the change (e.g. a new rotation angle, or turning a transformer off) on the image displayed
         RemoteThreadDisplayController(displayId).redraw()
 
     return make_response("Configuration updated", HTTPStatus.OK)
@@ -91,6 +103,7 @@ def put(displayId: str, imageTransformerId: str, body: dict) -> Response:
 
 @unique
 class _ModifiableParameter(Enum):
+    ACTIVE = "active"
     POSITION = "position"
     CONFIGURATION = "configuration"
 

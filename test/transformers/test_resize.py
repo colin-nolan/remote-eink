@@ -5,6 +5,7 @@ from PIL import ExifTags
 from PIL import Image as PilImage
 
 from remote_eink.images import DataBasedImage, ImageType
+from remote_eink.storage.configuration import InMemoryConfigurationStore
 from remote_eink.transformers.resize import ResizeImageTransformer, resize_for_viewing
 from remote_eink.transformers.rotate import ImageRotationAwareRotateImageTransformer
 
@@ -54,6 +55,11 @@ class TestResizeImageTransformer(unittest.TestCase):
         resized = ResizeImageTransformer(80).transform(image)
 
         self.assertEqual(image, resized)
+
+    def test_active_state_is_kept_in_configuration_store(self):
+        store = InMemoryConfigurationStore()
+        ResizeImageTransformer(80, configuration_store=store).active = False
+        self.assertFalse(ResizeImageTransformer(80, configuration_store=store).active)
 
 
 class TestResizeForViewing(unittest.TestCase):

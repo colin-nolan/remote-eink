@@ -3,6 +3,7 @@ from typing import Any, override
 from uuid import uuid4
 
 from remote_eink.images import Image
+from remote_eink.storage.configuration import ConfigurationStore
 from remote_eink.transformers.base import BaseMutableImageTransformer, InvalidConfigurationError
 
 
@@ -28,8 +29,12 @@ class SimpleImageTransformer(BaseMutableImageTransformer):
         configuration: Any | None = None,
         description: str | None = None,
         identifier: str | None = None,
+        *,
+        configuration_store: ConfigurationStore | None = None,
     ):
-        super().__init__(identifier if identifier is not None else str(uuid4()), active)
+        super().__init__(
+            identifier if identifier is not None else str(uuid4()), active, configuration_store=configuration_store
+        )
         self._transformer = transformer if transformer is not None else lambda image: image
         self._configuration = configuration if configuration is not None else {}
         self._description = description if description is not None else ""

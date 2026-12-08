@@ -6,6 +6,7 @@ from PIL import ExifTags, ImageOps
 from PIL import Image as PilImage
 
 from remote_eink.images import DataBasedImage, Image, ImageType
+from remote_eink.storage.configuration import ConfigurationStore
 from remote_eink.transformers.simple import SimpleImageTransformer
 
 VIEWING_JPEG_QUALITY = 85
@@ -14,13 +15,19 @@ VIEWING_JPEG_QUALITY = 85
 class ResizeImageTransformer(SimpleImageTransformer):
     """Downsample a working copy before other display transformations."""
 
-    def __init__(self, max_edge: int):
+    def __init__(self, max_edge: int, *, configuration_store: ConfigurationStore | None = None):
+        """
+        Constructor.
+        :param max_edge: maximum length of the longest edge, in pixels
+        :param configuration_store: settings store (e.g. to keep whether the transformer is active)
+        """
         if max_edge < 1:
             raise ValueError("Maximum image edge must be positive")
         super().__init__(
             partial(_resize_image, max_edge=max_edge),
             identifier="resize",
             description=f"Limits the longest edge to {max_edge} pixels",
+            configuration_store=configuration_store,
         )
 
 

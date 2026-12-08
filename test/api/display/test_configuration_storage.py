@@ -47,8 +47,8 @@ class TestStoredDisplayConfiguration(AppTestBase):
         self.cycling.stop()
         super().tearDown()
 
-    def _put(self, property_name, value):
-        response = self.client.put(f"{self.url}/{property_name}", json=value)
+    def _patch_transformer(self, transformer_id, changes):
+        response = self.client.patch(f"{self.url}/image-transformer/{transformer_id}", json=changes)
         self.assertEqual(HTTPStatus.OK, response.status_code, response.json)
 
     def _patch(self, property_name, value):
@@ -58,7 +58,7 @@ class TestStoredDisplayConfiguration(AppTestBase):
     def test_api_changes_survive_restart_with_constructor_defaults(self):
         self._patch("cycle_image_after_seconds", 120)
         self._patch("cycle_images_randomly", True)
-        self._put("image-transformer/rotate", {"configuration": {"angle": 90, "expand": False, "fill_color": "black"}})
+        self._patch_transformer("rotate", {"configuration": {"angle": 90, "expand": False, "fill_color": "black"}})
         self.rotation.active = False
 
         self._restart_frame()
@@ -92,9 +92,9 @@ class TestStoredDisplayConfiguration(AppTestBase):
         self.assertFalse(self.cycling._scheduler.get_jobs())
 
     def test_invalid_changes_leave_saved_configuration_unchanged(self):
-        self._put("image-transformer/rotate", {"configuration": {"angle": 90}})
+        self._patch_transformer("rotate", {"configuration": {"angle": 90}})
         before = dict(self.cycling.configuration_store)
-        response = self.client.put(
+        response = self.client.patch(
             f"{self.url}/image-transformer/rotate", json={"configuration": {"angle": 180, "unknown": True}}
         )
         self.assertEqual(HTTPStatus.BAD_REQUEST, response.status_code)
