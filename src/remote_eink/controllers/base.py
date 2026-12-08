@@ -1,7 +1,10 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
-from threading import Timer
+from threading import Lock, Timer
+from time import monotonic
 from typing import Any, override
+
+from loguru import logger
 
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
@@ -175,7 +178,15 @@ class ListenableDisplayController(DisplayController, metaclass=ABCMeta):
 class SleepyDisplayController(ListenableDisplayController):
     """
     Listenable display controller that sleeps the display driver a period of time after the display is updated.
+
+    Once started, the device is always put to sleep in the end, whatever happens: the time counts from the last change
+    to the display, the device being woken, or the start; a sleep that fails is tried again; and the device is checked
+    again periodically after that, so that one left awake by anything else (e.g. a change to the display that failed
+    part way) is put back to sleep.
     """
+
+    # Longest time between checks that the device is asleep, once it has been idle long enough to sleep.
+    RECHECK_SECONDS = 60.0
 
     @property
     def display_controller(self) -> ListenableDisplayController:
@@ -249,24 +260,68 @@ class SleepyDisplayController(ListenableDisplayController):
         """
         self._display_controller = display_controller
         self._sleep_after_seconds = sleep_after_seconds
+        self._recheck_seconds = min(sleep_after_seconds, self.RECHECK_SECONDS)
 
         self.started = False
         self._sleep_timer: Timer | None = None
+        self._timer_lock = Lock()
+        self._last_activity = monotonic()
 
-        self.event_listeners.add_listener(self._restart_sleep_timer, ListenableDisplayController.Event.DISPLAY_CHANGE)
+        self.event_listeners.add_listener(self._on_activity, ListenableDisplayController.Event.DISPLAY_CHANGE)
+        # e.g. woken through the API, without the display changing.
+        self.driver.event_listeners.add_listener(self._on_activity, ListenableDisplayDriver.Event.WAKE)
 
     def start(self):
-        self.started = True
+        """
+        Starts putting the device to sleep: first after the sleep time from now (e.g. if nothing is ever displayed).
+        """
+        with self._timer_lock:
+            self.started = True
+        self._on_activity()
 
     def stop(self):
-        if self._sleep_timer is not None:
-            self._sleep_timer.cancel()
-            self._sleep_timer = None
-        self.started = False
-
-    def _restart_sleep_timer(self):
-        if self.started:
+        with self._timer_lock:
+            self.started = False
             if self._sleep_timer is not None:
                 self._sleep_timer.cancel()
-            self._sleep_timer = Timer(self._sleep_after_seconds, lambda: self.driver.sleep())
+                self._sleep_timer = None
+
+    def _on_activity(self):
+        self._last_activity = monotonic()
+        self._schedule_check(self._sleep_after_seconds)
+
+    def _schedule_check(self, delay: float):
+        with self._timer_lock:
+            if not self.started:
+                return
+            if self._sleep_timer is not None:
+                self._sleep_timer.cancel()
+            self._sleep_timer = Timer(delay, self._check)
+            # Don't keep the process alive for it.
+            self._sleep_timer.daemon = True
             self._sleep_timer.start()
+
+    def _check(self):
+        """
+        Puts the device to sleep if it has been idle for the sleep time, then checks again later.
+        """
+        idle = monotonic() - self._last_activity
+        if idle < self._sleep_after_seconds:
+            # Something happened since this check was scheduled.
+            self._schedule_check(self._sleep_after_seconds - idle)
+            return
+        driver = self.driver
+        # One that is drawing is not idle (the draw is checked again once it has finished).
+        if not driver.sleeping and not driver.drawing:
+            try:
+                driver.sleep()
+            except Exception as error:
+                logger.warning(
+                    "Could not put display {} to sleep (will try again in {:g}s): {}",
+                    self.identifier,
+                    self._recheck_seconds,
+                    error,
+                )
+        # Keep checking: the device may be woken without the display changing (e.g. by a change that failed), and a
+        # sleep that failed needs trying again.
+        self._schedule_check(self._recheck_seconds)

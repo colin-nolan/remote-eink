@@ -46,8 +46,5 @@ class TestImageNotFoundError(unittest.TestCase):
         self.assertEqual("photo", copy.image_id)
 
 
-# TODO: test `SleepyDisplayController`
-
-
 if __name__ == "__main__":
     unittest.main()

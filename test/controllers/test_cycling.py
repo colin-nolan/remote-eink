@@ -225,8 +225,5 @@ class TestAutoCyclingDisplayController(AbstractTest.TestDisplayController[AutoCy
         self.assertIsNone(controller.current_image)
 
 
-# TODO: test `SleepyDisplayController`
-
-
 if __name__ == "__main__":
     unittest.main()
