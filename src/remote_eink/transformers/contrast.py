@@ -33,6 +33,7 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
 
     STRENGTH = "strength"
     DETAIL = "detail"
+    MAX_STRENGTH = 1.0
     MAX_DETAIL = 4.0
 
     @property
@@ -55,6 +56,28 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
     @override
     def configuration(self) -> dict[str, Any]:
         return {self.STRENGTH: self.strength, self.DETAIL: self.detail}
+
+    @property
+    @override
+    def configuration_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "properties": {
+                self.STRENGTH: {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": self.MAX_STRENGTH,
+                    "description": "How far to pull bright and dark areas towards mid-grey (1 makes them equal)",
+                },
+                self.DETAIL: {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": self.MAX_DETAIL,
+                    "description": "How much to scale fine detail by (1 keeps it as it is)",
+                },
+            },
+            "additionalProperties": False,
+        }
 
     @property
     @override
@@ -124,7 +147,7 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
             raise ValueError(f"unknown property: {name}")
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
             raise ValueError(f"{name} must be a finite number")
-        maximum = 1.0 if name == self.STRENGTH else self.MAX_DETAIL
+        maximum = self.MAX_STRENGTH if name == self.STRENGTH else self.MAX_DETAIL
         if not 0 <= value <= maximum:
             raise ValueError(f"{name} must be from 0 to {maximum:g}")
         return float(value)

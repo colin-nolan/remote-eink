@@ -19,16 +19,24 @@ assert len(ImageTypeToPillowFormat) == len(ImageType)
 
 class InvalidConfigurationError(ValueError):
     def __init__(self, configuration: Any, details: str = ""):
-        if details != "":
-            details = f" ({details})"
-        super().__init__(f"Invalid configuration{details}: {configuration}")
+        super().__init__(f"Invalid configuration{f' ({details})' if details else ''}: {configuration}")
         self.configuration = configuration
+        self.details = details
+
+    @override
+    def __reduce__(self):
+        # Rebuild from the original arguments (not the message) when sent between processes.
+        return type(self), (self.configuration, self.details)
 
 
 class InvalidPositionError(ValueError):
     def __init__(self, position: Any):
         super().__init__(f"Invalid position: {position}")
         self.position = position
+
+    @override
+    def __reduce__(self):
+        return type(self), (self.position,)
 
 
 class ImageTransformer(metaclass=ABCMeta):
@@ -59,6 +67,24 @@ class ImageTransformer(metaclass=ABCMeta):
         Transformer's configuration in a JSON (or similar) serialisable form.
         :return: transformer's configuration
         """
+
+    @property
+    def cache_key(self) -> str:
+        """
+        Anything that affects the transformer's output besides its configuration and description (e.g. a size given
+        when it was made), so that a cache of its results (see `CachingImageTransformer`) can tell them apart.
+        :return: key (empty if there is nothing else)
+        """
+        return ""
+
+    @property
+    def configuration_schema(self) -> dict[str, Any]:
+        """
+        JSON Schema describing the transformer's configuration, so that clients (e.g. a UI) can offer suitable
+        controls and limits, such as a number's minimum and maximum. Settings may be left out.
+        :return: JSON Schema for an object (empty if the transformer does not describe its configuration)
+        """
+        return {}
 
     @property
     @abstractmethod
@@ -167,6 +193,16 @@ class WrappingImageTransformer(ImageTransformer):
     @override
     def configuration(self) -> dict[str, Any]:
         return self.image_transformer.configuration
+
+    @property
+    @override
+    def cache_key(self) -> str:
+        return self.image_transformer.cache_key
+
+    @property
+    @override
+    def configuration_schema(self) -> dict[str, Any]:
+        return self.image_transformer.configuration_schema
 
     @property
     @override

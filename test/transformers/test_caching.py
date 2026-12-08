@@ -34,6 +34,7 @@ class TestWrappingImageTransformer(AbstractTest.TestImageTransformer[WrappingIma
         self.assertEqual("invert", self.image_transformer.identifier)
         self.assertEqual("Inverts", self.image_transformer.description)
         self.assertEqual({"a": 1}, self.image_transformer.configuration)
+        self.assertEqual({}, self.image_transformer.configuration_schema)
         self.assertEqual(wrapped, self.image_transformer)
         self.assertEqual(_inverted(WHITE_IMAGE), self.image_transformer.transform(WHITE_IMAGE))
 
@@ -111,8 +112,8 @@ class TestCachingImageTransformer(AbstractTest.TestImageTransformer[CachingImage
         self.create_image_transformer(version="2").transform(WHITE_IMAGE)
         self.assertEqual(2, self.transform_function.call_count)
 
-    def test_does_not_reuse_result_after_description_change(self):
-        # Some transformers keep settings out of their configuration (e.g. the size to resize to).
+    def test_does_not_reuse_result_for_other_cache_key(self):
+        # Some transformers keep settings out of their configuration and description (e.g. the size to resize to).
         with BytesIO() as output:
             PilImage.new("RGB", (100, 50), "red").save(output, "PNG")
             image = DataBasedImage("photo", output.getvalue(), ImageType.PNG)

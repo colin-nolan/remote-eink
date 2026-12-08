@@ -1,6 +1,7 @@
 from functools import partial
 from io import BytesIO
 from math import ceil
+from typing import override
 
 from PIL import ExifTags, ImageOps
 from PIL import Image as PilImage
@@ -26,9 +27,15 @@ class ResizeImageTransformer(SimpleImageTransformer):
         super().__init__(
             partial(_resize_image, max_edge=max_edge),
             identifier="resize",
-            description=f"Limits the longest edge to {max_edge} pixels",
+            description="Fit picture to size of frame",
             configuration_store=configuration_store,
         )
+        self.max_edge = max_edge
+
+    @property
+    @override
+    def cache_key(self) -> str:
+        return f"max_edge={self.max_edge}"
 
 
 def resize_for_viewing(image: Image, max_edge: int) -> Image:

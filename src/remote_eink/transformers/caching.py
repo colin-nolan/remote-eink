@@ -24,7 +24,7 @@ class CachingImageTransformer(WrappingImageTransformer):
 
     A result is reused only when both of these are unchanged:
     - the image: its identifier, type, metadata and data
-    - the wrapped transformer: its type, identifier, configuration and description
+    - the wrapped transformer: its type, identifier, configuration, description and `cache_key`
 
     The wrapped transformer's output must therefore depend only on those. When its code changes how it transforms
     images, change `version` (or clear the cache) so that earlier results are not reused.
@@ -94,6 +94,7 @@ class CachingImageTransformer(WrappingImageTransformer):
             self.identifier,
             self.configuration,
             self.description,
+            self.cache_key,
             image.identifier,
             image.type.value,
             image.metadata,

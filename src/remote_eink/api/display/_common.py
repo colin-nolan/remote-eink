@@ -344,6 +344,11 @@ class RemoteThreadImageTransformer(ImageTransformer, RemoteThreadBase):
 
     @property
     @override
+    def configuration_schema(self) -> dict[str, Any]:
+        return self._read_on_remote("configuration_schema")
+
+    @property
+    @override
     def description(self) -> str:
         return self._read_on_remote("description")
 

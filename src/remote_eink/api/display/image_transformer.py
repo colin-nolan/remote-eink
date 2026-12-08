@@ -113,3 +113,4 @@ class _ImageTransformerSchema(Schema):
     description = fields.Str(data_key="description")
     active = fields.Bool(data_key="active")
     configuration = fields.Dict(data_key="configuration")
+    configuration_schema = fields.Dict(data_key="configurationSchema", dump_only=True)

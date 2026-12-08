@@ -1,3 +1,4 @@
+import pickle
 import unittest
 from abc import ABCMeta, abstractmethod
 from threading import Semaphore
@@ -6,6 +7,7 @@ from typing import override
 from remote_eink.transformers.base import (
     ImageTransformer,
     InvalidConfigurationError,
+    InvalidPositionError,
     ListenableMutableImageTransformer,
 )
 from remote_eink.transformers.simple import SimpleImageTransformer
@@ -66,3 +68,18 @@ class TestListenableImageTransformer(unittest.TestCase):
         )
         self.image_transformer.active = True
         self.assertTrue(changed.acquire(timeout=15))
+
+
+class TestErrors(unittest.TestCase):
+    def test_errors_keep_their_message_when_sent_between_processes(self):
+        # The API gets errors from the display's process by pickling them.
+        for error in (
+            InvalidConfigurationError({"strength": 5.5}, "strength must be from 0 to 1"),
+            InvalidConfigurationError({"a": 1}),
+            InvalidPositionError(7),
+        ):
+            with self.subTest(error=error):
+                copy = pickle.loads(pickle.dumps(error))
+                self.assertIs(type(error), type(copy))
+                self.assertEqual(str(error), str(copy))
+                self.assertEqual(error.args, copy.args)

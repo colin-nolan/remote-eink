@@ -95,6 +95,29 @@ class RotateImageTransformer(BaseMutableImageTransformer):
 
     @property
     @override
+    def configuration_schema(self) -> dict[str, Any]:
+        return {
+            "type": "object",
+            "properties": {
+                RotateConfigurationParameter.ANGLE.value: {
+                    "type": "number",
+                    "description": "Angle to rotate by, in degrees counter-clockwise",
+                },
+                RotateConfigurationParameter.EXPAND.value: {
+                    "type": "boolean",
+                    "description": "Whether to enlarge the picture to hold the whole of the rotated image",
+                },
+                RotateConfigurationParameter.FILL_COLOR.value: {
+                    "type": "string",
+                    "format": "color",
+                    "description": "Colour of any area outside the rotated image",
+                },
+            },
+            "additionalProperties": False,
+        }
+
+    @property
+    @override
     def description(self) -> str:
         return f"Rotates an image (currently by {self.angle} degrees)"
 

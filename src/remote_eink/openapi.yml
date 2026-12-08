@@ -431,6 +431,12 @@ components:
         configuration:
           type: object
           description: Transformer configuration (transformer specific content)
+        configurationSchema:
+          type: object
+          readOnly: true
+          description: >-
+            JSON Schema describing the configuration (e.g. each setting's type, minimum and maximum), so that suitable
+            controls can be offered. Empty if the transformer does not describe its configuration.
 
     ControllerConfiguration:
       type: object

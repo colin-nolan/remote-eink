@@ -151,6 +151,19 @@ class TestContrastImageTransformer(AbstractTest.TestImageTransformer[ContrastIma
         restored = ContrastImageTransformer(strength=0.1, configuration_store=store)
         self.assertEqual(0.8, restored.strength)
 
+    def test_schema_matches_accepted_values(self):
+        properties = self.image_transformer.configuration_schema["properties"]
+        self.assertEqual({"strength", "detail"}, set(properties))
+        for name, schema in properties.items():
+            with self.subTest(name=name):
+                self.assertEqual("number", schema["type"])
+                self.image_transformer.modify_configuration({name: schema["minimum"]})
+                self.image_transformer.modify_configuration({name: schema["maximum"]})
+                with self.assertRaises(InvalidConfigurationError):
+                    self.image_transformer.modify_configuration({name: schema["maximum"] + 0.01})
+                with self.assertRaises(InvalidConfigurationError):
+                    self.image_transformer.modify_configuration({name: schema["minimum"] - 0.01})
+
 
 if __name__ == "__main__":
     unittest.main()

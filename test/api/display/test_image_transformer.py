@@ -5,6 +5,7 @@ from typing import override
 from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.transformers.base import ImageTransformer
 from remote_eink.transformers.caching import CachingImageTransformer
+from remote_eink.transformers.contrast import ContrastImageTransformer
 from remote_eink.transformers.simple import SimpleImageTransformer
 from test._common import AppTestBase, create_image
 
@@ -166,6 +167,34 @@ class TestImageTransformer(AppTestBase):
                 result = self._patch(image_transformer, {"configuration": configuration})
                 self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
                 self.assertEqual({"a": 1}, image_transformer.configuration)
+
+    def test_get_configuration_schema(self):
+        contrast = ContrastImageTransformer()
+        self.display_controller.image_transformers.add(contrast)
+        url = f"/display/{self.display_controller.identifier}/image-transformer"
+
+        result = self.client.get(f"{url}/contrast")
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(contrast.configuration_schema, result.json["configurationSchema"])
+        self.assertEqual(1, result.json["configurationSchema"]["properties"]["strength"]["maximum"])
+
+        result = self.client.get(f"{url}/{self.image_transformer.identifier}")
+        self.assertEqual({}, result.json["configurationSchema"])
+
+    def test_patch_rejection_explains_once(self):
+        contrast = ContrastImageTransformer()
+        self.display_controller.image_transformers.add(contrast)
+
+        result = self._patch(contrast, {"configuration": {"strength": 5.5}})
+
+        self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
+        message = result.get_data(as_text=True)
+        self.assertTrue(message.startswith("Invalid configuration (strength must be from 0 to 1)"), message)
+        self.assertEqual(1, message.count("Invalid configuration"))
+
+    def test_configuration_schema_cannot_be_set(self):
+        result = self._patch(self.image_transformer, {"configurationSchema": {}})
+        self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
     def test_put_is_not_supported(self):
         result = self.client.put(
