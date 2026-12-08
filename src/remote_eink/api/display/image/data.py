@@ -27,6 +27,7 @@ def search(
     if image is None:
         return make_response(f"Image not found: {imageId}", HTTPStatus.NOT_FOUND)
     if maxEdge is not None:
+        # Waits its turn for memory (see `remote_eink.memory.picture_memory`).
         image = resize_for_viewing(image, maxEdge)
 
     return send_file(BytesIO(image.data), ImageTypeToMimeTypes[image.type][0])

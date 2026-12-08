@@ -22,6 +22,7 @@ from remote_eink.resolver import CustomRestResolver
 
 OPEN_API_LOCATION = os.path.join(os.path.dirname(os.path.realpath(__file__)), "openapi.yml")
 APP_ID_PROPERTY = "APP_ID"
+MAX_PICTURE_EDGE_PROPERTY = "MAX_PICTURE_EDGE"
 DEFAULT_SHUTDOWN_TIMEOUT = 5.0
 
 
@@ -200,10 +201,21 @@ class _MiddlewareRuntime:
 
 
 def create_app(
-    display_controllers: Collection[DisplayController], *, request_timeout: float = DEFAULT_REQUEST_TIMEOUT
+    display_controllers: Collection[DisplayController],
+    *,
+    request_timeout: float = DEFAULT_REQUEST_TIMEOUT,
+    max_picture_edge: int | None = None,
 ) -> Flask:
-    """Create an app with a deadline for each interprocess request."""
+    """
+    Create an app with a deadline for each interprocess request.
+    :param display_controllers: displays to serve
+    :param request_timeout: seconds allowed for each interprocess request
+    :param max_picture_edge: longest edge, in pixels, of pictures to keep: larger uploads are shrunk to it (see
+        `remote_eink.transformers.resize.limit_picture_size`); `None` keeps them as uploaded
+    """
     _validate_timeout(request_timeout)
+    if max_picture_edge is not None and max_picture_edge < 1:
+        raise ValueError(f"Maximum picture edge must be positive: {max_picture_edge}")
     app = FlaskApp(__name__)
     app.add_middleware(
         CORSMiddleware,
@@ -232,6 +244,7 @@ def create_app(
     app.app.register_error_handler(CommunicationError, lambda error: (str(error), 503))
     identifier = str(uuid4())
     app.app.config[APP_ID_PROPERTY] = identifier
+    app.app.config[MAX_PICTURE_EDGE_PROPERTY] = max_picture_edge
     apps_data[identifier] = data
     return app.app
 

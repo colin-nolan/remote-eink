@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from http import HTTPStatus
 from types import MappingProxyType
 
-from flask import Response, make_response
+from flask import Response, current_app, make_response
 from PIL import Image as PilImage
 from PIL import UnidentifiedImageError
 
@@ -15,9 +15,11 @@ from remote_eink.api.display._common import (
     handle_display_controller_not_found_response,
     to_target_process,
 )
+from remote_eink.app import MAX_PICTURE_EDGE_PROPERTY
 from remote_eink.controllers.base import DisplayController
 from remote_eink.images import FunctionBasedImage, Image
 from remote_eink.storage.image.base import ImageAlreadyExistsError
+from remote_eink.transformers.resize import limit_picture_size
 
 
 @handle_display_controller_not_found_response
@@ -42,12 +44,17 @@ def put_image(
         )
 
     try:
-        PilImage.open(io.BytesIO(data))
+        with PilImage.open(io.BytesIO(data)):
+            pass
     except UnidentifiedImageError:
         return make_response("Invalid image file data", HTTPStatus.UNSUPPORTED_MEDIA_TYPE)
 
     # TODO: full metadata support
-    image = FunctionBasedImage(image_id, lambda: data, image_type, metadata=metadata)
+    image: Image = FunctionBasedImage(image_id, lambda: data, image_type, metadata=metadata)
+    max_picture_edge = current_app.config.get(MAX_PICTURE_EDGE_PROPERTY)
+    if max_picture_edge is not None:
+        # Here, rather than in the display's thread, which shrinking a large picture would hold up.
+        image = limit_picture_size(image, max_picture_edge)
 
     try:
         updated = _put_image(image=image, overwrite=overwrite, displayId=display_id)

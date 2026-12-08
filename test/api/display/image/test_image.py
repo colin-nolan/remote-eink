@@ -6,7 +6,8 @@ from PIL import Image as PilImage
 from requests_toolbelt import MultipartDecoder
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
-from remote_eink.images import FunctionBasedImage, ImageType
+from remote_eink.app import MAX_PICTURE_EDGE_PROPERTY, create_app
+from remote_eink.images import DataBasedImage, FunctionBasedImage, ImageType
 from remote_eink.transformers import ImageTypeToPillowFormat
 from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 from test._common import create_image, set_content_type_header
@@ -66,6 +67,27 @@ class TestDisplayImage(BaseTestDisplayImage):
             image_identifier, lambda: self.image.data, self.image.type, self.image.metadata
         )
         self.assertEqual(expected_image, self.display_controller.image_store.get(image_identifier))
+
+    def test_post_shrinks_pictures_larger_than_allowed(self):
+        self.app.config[MAX_PICTURE_EDGE_PROPERTY] = 50
+        with BytesIO() as output:
+            PilImage.new("RGB", (200, 100), "green").save(output, "PNG")
+            picture = DataBasedImage("large", output.getvalue(), ImageType.PNG, {"rotation": 0})
+
+        result = self.client.post(
+            f"/display/{self.display_controller.identifier}/image",
+            data=create_image_upload_content(picture),
+        )
+
+        self.assertEqual(HTTPStatus.CREATED, result.status_code, result)
+        stored = self.display_controller.image_store.get(result.json["id"])
+        self.assertEqual(ImageType.JPG, stored.type)
+        with PilImage.open(BytesIO(stored.data)) as kept:
+            self.assertEqual((50, 25), kept.size)
+
+    def test_create_app_rejects_non_positive_picture_edge(self):
+        with self.assertRaises(ValueError):
+            create_app([], max_picture_edge=0)
 
     def test_post_with_unspecific_image_content_type(self):
         result = self.client.post(
