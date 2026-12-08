@@ -3,9 +3,9 @@ from abc import ABCMeta, abstractmethod
 from functools import partial
 from threading import Semaphore
 from typing import override
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
-from remote_eink.controllers.base import DisplayController
+from remote_eink.controllers.base import DisplayController, ImageNotFoundError
 from remote_eink.drivers.base import ListenableDisplayDriver
 from remote_eink.images import Image
 from remote_eink.storage.image.base import ImageStore
@@ -90,6 +90,23 @@ class AbstractTest:
 
             self.assertEqual(WHITE_IMAGE, self.display_controller.current_image)
             self.assertEqual(BLACK_IMAGE, displayed_image)
+
+        def test_screen_image(self):
+            self.display_controller.image_store.add(WHITE_IMAGE)
+            self.display_controller.image_transformers.add(SimpleImageTransformer(lambda _: BLACK_IMAGE))
+            driver = self.display_controller.driver
+            with patch.object(
+                type(driver), "screen_image", autospec=True, side_effect=lambda _, image: image
+            ) as screen:
+                self.assertEqual(BLACK_IMAGE, self.display_controller.screen_image(WHITE_IMAGE.identifier))
+            # The driver decides what the device is given, after the transformers.
+            screen.assert_called_once_with(driver, BLACK_IMAGE)
+            self.assertIsNone(self.display_controller.current_image)
+            self.assertIsNone(driver.image)
+
+        def test_screen_image_when_image_not_found(self):
+            with self.assertRaises(ImageNotFoundError):
+                self.display_controller.screen_image("missing")
 
         def test_image_transforms_when_none_defined(self):
             self.assertEqual(WHITE_IMAGE, self.display_controller.apply_image_transforms(WHITE_IMAGE))

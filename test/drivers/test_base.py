@@ -72,6 +72,11 @@ class TestBaseDisplayDriver(AbstractTest.TestDisplayDriver[BaseDisplayDriver], u
     def create_display_driver(self) -> DummyBaseDisplayDriver:
         return DummyBaseDisplayDriver()
 
+    def test_screen_image_is_image_given(self):
+        display_driver = DummyBaseDisplayDriver()
+        self.assertEqual(WHITE_IMAGE, display_driver.screen_image(WHITE_IMAGE))
+        self.assertEqual([], display_driver.operations)
+
     def test_init_to_sleeping(self):
         display_driver = DummyBaseDisplayDriver(sleeping=True)
         self.assertTrue(display_driver.sleeping)
@@ -168,6 +173,12 @@ class TestListenableDisplayDriver(AbstractTest.TestDisplayDriver[ListenableDispl
     @override
     def create_display_driver(self) -> ListenableDisplayDriver:
         return ListenableDisplayDriver(DummyBaseDisplayDriver())
+
+    def test_screen_image_is_from_underlying_driver(self):
+        underlying = DummyBaseDisplayDriver()
+        underlying.screen_image = MagicMock(return_value=BLACK_IMAGE)
+        self.assertEqual(BLACK_IMAGE, ListenableDisplayDriver(underlying).screen_image(WHITE_IMAGE))
+        underlying.screen_image.assert_called_once_with(WHITE_IMAGE)
 
     def test_listener_display(self):
         self.display_driver.event_listeners.add(self.listener, ListenableDisplayDriver.Event.DISPLAY)

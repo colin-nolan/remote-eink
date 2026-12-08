@@ -49,6 +49,29 @@ class TestEpdlibDisplayDriver(TestCase):
         self.assertEqual(self.device.image.mode, "1")
         self.assertEqual(self.device.image.size, (8, 8))
 
+    def test_screen_image_has_the_pixels_the_device_is_given(self):
+        self.device.info = type(self.device.info)("bw", 8, 8, ScreenMode.bw())
+        gradient = PILImage.linear_gradient("L").resize((16, 8)).convert("RGB")
+        with BytesIO() as data:
+            gradient.save(data, "PNG")
+            image = DataBasedImage("test", data.getvalue(), ImageType.PNG, {"rotation": 90})
+
+        screen = self.driver.screen_image(image)
+        self.assertIsNone(self.device.image)
+        self.assertIsNone(self.driver.image)
+        self.assertEqual(
+            (image.identifier, image.metadata, ImageType.PNG), (screen.identifier, screen.metadata, screen.type)
+        )
+
+        self.driver.display(image)
+        assert self.device.image is not None
+        with PILImage.open(BytesIO(screen.data)) as result:
+            self.assertEqual((8, 8), result.size)
+            self.assertEqual(self.device.image.mode, result.mode)
+            self.assertEqual(self.device.image.tobytes(), result.tobytes())
+            # Dithered (a mix of black and white), not just thresholded.
+            self.assertEqual(2, len(result.getcolors() or []))
+
     def test_wake_does_not_reinitialize_sleeping_panel(self):
         self.driver.sleep()
         self.assertTrue(self.driver.sleeping)

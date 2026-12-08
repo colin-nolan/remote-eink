@@ -6,6 +6,7 @@ from PIL import Image as PILImage
 from PIL import ImageOps
 
 from remote_eink.drivers.base import BaseDisplayDriver
+from remote_eink.images import DataBasedImage, Image, ImageType
 
 
 class EpdlibDisplayDriver(BaseDisplayDriver):
@@ -29,13 +30,27 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
         return self._device_driver.info.width, self._device_driver.info.height
 
     @override
+    def screen_image(self, image: Image) -> Image:
+        # The device converts what it is written to its mode (e.g. dithers it to black and white), so do the same.
+        with self._fit(image.data) as fitted, self._device_driver.check_image(fitted) as screen, BytesIO() as output:
+            screen.save(output, "PNG")
+            return DataBasedImage(image.identifier, output.getvalue(), ImageType.PNG, image.metadata)
+
+    @override
     def _display(self, image_data: bytes):
-        with PILImage.open(BytesIO(image_data)) as source:
-            image = source.convert("RGBA")
-            background = PILImage.new("RGBA", image.size, "white")
-            image = PILImage.alpha_composite(background, image).convert("RGB")
-            image = ImageOps.pad(image, self.size, method=PILImage.Resampling.LANCZOS, color="white")
+        with self._fit(image_data) as image:
             self._device_driver.write(image)
+
+    def _fit(self, image_data: bytes) -> PILImage.Image:
+        """
+        Fits the image to the panel, on white.
+        :param image_data: data of the image to fit
+        :return: image the size of the panel, to give to the device
+        """
+        with PILImage.open(BytesIO(image_data)) as source, source.convert("RGBA") as image:
+            background = PILImage.new("RGBA", image.size, "white")
+            with PILImage.alpha_composite(background, image).convert("RGB") as flattened:
+                return ImageOps.pad(flattened, self.size, method=PILImage.Resampling.LANCZOS, color="white")
 
     @override
     def _clear(self):

@@ -7,6 +7,7 @@ from PIL import Image as PilImage
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import DataBasedImage, ImageType
 from remote_eink.transformers import ImageTypeToPillowFormat
+from remote_eink.transformers.simple import SimpleImageTransformer
 from test._common import create_image
 from test.api.display.image._common import BaseTestDisplayImage
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
@@ -86,6 +87,47 @@ class TestDisplayImageData(BaseTestDisplayImage):
         controller = self.create_display_controller()
         result = self.client.get(f"/display/{controller.identifier}/image/does-not-exist/data")
         self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
+
+    def test_get_screen_view(self):
+        controller = self.create_display_controller(
+            image_transformers=[SimpleImageTransformer(lambda _: BLACK_IMAGE, identifier="blacken")]
+        )
+        controller.image_store.add(WHITE_IMAGE)
+
+        result = self.client.get(f"/display/{controller.identifier}/image/{WHITE_IMAGE.identifier}/data?view=screen")
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual("image/png", result.mimetype)
+        self.assertEqual(BLACK_IMAGE.data, result.data)
+        self.assertEqual("no-cache", result.headers["Cache-Control"])
+        # Nothing is displayed.
+        self.assertIsNone(controller.current_image)
+
+    def test_get_original_view(self):
+        controller = self.create_display_controller(
+            image_transformers=[SimpleImageTransformer(lambda _: BLACK_IMAGE, identifier="blacken")]
+        )
+        controller.image_store.add(WHITE_IMAGE)
+
+        result = self.client.get(f"/display/{controller.identifier}/image/{WHITE_IMAGE.identifier}/data?view=original")
+
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(WHITE_IMAGE.data, result.data)
+
+    def test_get_screen_view_when_does_not_exist(self):
+        controller = self.create_display_controller()
+        result = self.client.get(f"/display/{controller.identifier}/image/does-not-exist/data?view=screen")
+        self.assertEqual(HTTPStatus.NOT_FOUND, result.status_code)
+        self.assertEqual("Image not found: does-not-exist", result.get_data(as_text=True))
+
+    def test_get_with_invalid_view(self):
+        self.display_controller.image_store.add(WHITE_IMAGE)
+        for query in ("view=other", "view=screen&maxEdge=100"):
+            with self.subTest(query=query):
+                result = self.client.get(
+                    f"/display/{self.display_controller.identifier}/image/{WHITE_IMAGE.identifier}/data?{query}"
+                )
+                self.assertEqual(HTTPStatus.BAD_REQUEST, result.status_code)
 
     def test_put(self):
         image = DataBasedImage(str(uuid4()), WHITE_IMAGE.data, WHITE_IMAGE.type)

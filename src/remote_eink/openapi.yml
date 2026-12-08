@@ -327,7 +327,19 @@ paths:
             minimum: 1
           description: >-
             Maximum length of the image's longest edge, in pixels. A larger image is downsampled, with its EXIF
-            orientation applied, and returned as JPEG (PNG if transparent). The stored image is not changed.
+            orientation applied, and returned as JPEG (PNG if transparent). The stored image is not changed. Cannot
+            be used with the screen view.
+        - name: view
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [original, screen]
+            default: original
+          description: >-
+            `original` (default) returns the stored image. `screen` returns, as PNG, the pixels that the display
+            device would be given were the image displayed now: with the active image transformers applied, then
+            fitted and reduced to the colours of the screen by the display driver. Nothing is displayed.
       responses:
         200:
           description: Image retrieved
@@ -335,6 +347,8 @@ paths:
             image/*:
               schema:
                 format: binary
+        400:
+          description: Invalid query, such as maxEdge with the screen view.
         404:
           description: Image to get data of not found.
 

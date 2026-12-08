@@ -60,6 +60,15 @@ class DisplayDriver(metaclass=ABCMeta):
         """
         self.image = image
 
+    def screen_image(self, image: Image) -> Image:
+        """
+        Gets the image as the device is given it when the given image is displayed (e.g. fitted to the screen and
+        reduced to the colours that it can show), without displaying it.
+        :param image: image that would be displayed (not modified)
+        :return: what the device would be given (by default, the image itself)
+        """
+        return image
+
 
 class BaseDisplayDriver(DisplayDriver, metaclass=ABCMeta):
     """
@@ -187,6 +196,10 @@ class ListenableDisplayDriver(DisplayDriver):
         """
         self._display_driver = display_driver
         self.event_listeners = EventListenerController["ListenableDisplayDriver.Event"]()
+
+    @override
+    def screen_image(self, image: Image) -> Image:
+        return self._display_driver.screen_image(image)
 
     @override
     def clear(self):

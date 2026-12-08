@@ -18,6 +18,12 @@ class ImageNotFoundError(ValueError):
 
     def __init__(self, image_id: str):
         super().__init__(f"Image cannot be found: {image_id}")
+        self.image_id = image_id
+
+    @override
+    def __reduce__(self):
+        # Rebuild from the ID (not the message) when sent between processes.
+        return type(self), (self.image_id,)
 
 
 class DisplayController(metaclass=ABCMeta):
@@ -122,6 +128,20 @@ class DisplayController(metaclass=ABCMeta):
         :param image: image to apply transforms (not modified)
         :return: new, transformed image
         """
+
+    def screen_image(self, image_id: str) -> Image:
+        """
+        Gets what the display device would be given were the image with the given ID displayed now: the image with the
+        image transforms applied, as the driver gives it to the device (see `DisplayDriver.screen_image`). Nothing is
+        displayed.
+        :param image_id: ID of stored image
+        :return: image the device would be given
+        :raises ImageNotFoundError: if an image with the given ID is not found in the image store
+        """
+        image = self.image_store.get(image_id)
+        if image is None:
+            raise ImageNotFoundError(image_id)
+        return self.driver.screen_image(self.apply_image_transforms(image))
 
 
 # TODO: why is this abstract but listenable storage is not?

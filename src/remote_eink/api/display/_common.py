@@ -210,6 +210,11 @@ class RemoteThreadDisplayController(DisplayController, RemoteThreadBase):
     def apply_image_transforms(self, image: Image) -> Image:
         return self._call_on_remote("apply_image_transforms", image)
 
+    @override
+    def screen_image(self, image_id: str) -> Image:
+        # In one call, rather than sending the image back and forth for each step.
+        return self._call_on_remote("screen_image", image_id)
+
 
 class RemoteThreadImageStore(ImageStore, RemoteThreadBase):
     @property
@@ -279,6 +284,10 @@ class RemoteThreadDisplayDriver(DisplayDriver, RemoteThreadBase):
     @override
     def wake(self):
         return self._call_on_remote("wake")
+
+    @override
+    def screen_image(self, image: Image) -> Image:
+        return self._call_on_remote("screen_image", image)
 
 
 class RemoteThreadImageTransformerSequence(ImageTransformerSequence, RemoteThreadBase):

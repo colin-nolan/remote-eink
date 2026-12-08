@@ -1,7 +1,9 @@
+import pickle
 import unittest
 from typing import override
 from unittest.mock import Mock
 
+from remote_eink.controllers.base import ImageNotFoundError
 from remote_eink.controllers.simple import SimpleDisplayController
 from remote_eink.images import FunctionBasedImage
 from remote_eink.storage.image.base import ImageStore
@@ -34,6 +36,14 @@ class TestSimpleDisplayController(AbstractTest.TestDisplayController[SimpleDispl
         self.display_controller.display(WHITE_IMAGE.identifier)
 
         reader.assert_called_once_with()
+
+
+class TestImageNotFoundError(unittest.TestCase):
+    def test_keeps_its_message_when_sent_between_processes(self):
+        # The API gets errors from the display's process by pickling them.
+        copy = pickle.loads(pickle.dumps(ImageNotFoundError("photo")))
+        self.assertEqual("Image cannot be found: photo", str(copy))
+        self.assertEqual("photo", copy.image_id)
 
 
 # TODO: test `SleepyDisplayController`
