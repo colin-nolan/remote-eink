@@ -6,7 +6,14 @@ from remote_eink.events import EventListenerController
 from remote_eink.images import Image, ImageType
 from remote_eink.storage.configuration import ConfigurationStore, InMemoryConfigurationStore
 
-ImageTypeToPillowFormat = {ImageType.BMP: "BMP", ImageType.JPG: "JPEG", ImageType.PNG: "PNG", ImageType.WEBP: "WEBP"}
+ImageTypeToPillowFormat = {
+    ImageType.AVIF: "AVIF",
+    ImageType.BMP: "BMP",
+    ImageType.HEIC: "HEIF",
+    ImageType.JPG: "JPEG",
+    ImageType.PNG: "PNG",
+    ImageType.WEBP: "WEBP",
+}
 assert len(ImageTypeToPillowFormat) == len(ImageType)
 
 

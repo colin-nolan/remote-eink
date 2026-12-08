@@ -9,6 +9,7 @@ from PIL import ExifTags
 from PIL import Image as PilImage
 
 from remote_eink.images import FunctionBasedImage, Image, ImageType
+from remote_eink.transformers import ImageTypeToPillowFormat
 from remote_eink.transformers.rotate import (
     ROTATION_METADATA_KEY,
     ImageRotationAwareRotateImageTransformer,
@@ -82,6 +83,17 @@ class BaseTest[RotatingImageTransformerType: RotateImageTransformer](
                 self.assertEqual(expected_size, transformed.size)
                 # Applied once: the result carries no orientation for a viewer to apply again
                 self.assertIn(transformed.getexif().get(ExifTags.Base.Orientation, 1), (1, None))
+
+    def test_rotate_keeps_format(self):
+        self.image_transformer.angle = 90
+        self.image_transformer.expand = True
+        for image_type in (ImageType.AVIF, ImageType.HEIC):
+            with self.subTest(image_type=image_type.name), BytesIO() as output:
+                PilImage.new("RGB", (20, 10), "red").save(output, ImageTypeToPillowFormat[image_type])
+                image = FunctionBasedImage("image", lambda data=output.getvalue(): data, image_type)
+                transformed = PilImage.open(BytesIO(self.image_transformer.transform(image).data))
+                self.assertEqual(ImageTypeToPillowFormat[image_type], transformed.format)
+                self.assertEqual((10, 20), transformed.size)
 
     def test_rotate_no_expand(self):
         self.image_transformer.angle = 90

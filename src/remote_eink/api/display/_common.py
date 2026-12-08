@@ -16,7 +16,9 @@ from remote_eink.transformers import ImageTransformer, ImageTransformerSequence
 CONTENT_TYPE_HEADER = "Content-Type"
 
 ImageTypeToMimeTypes = {
+    ImageType.AVIF: ("image/avif",),
     ImageType.BMP: ("image/bmp",),
+    ImageType.HEIC: ("image/heic", "image/heif"),
     ImageType.JPG: ("image/jpeg", "image/jpg"),
     ImageType.PNG: ("image/png",),
     ImageType.WEBP: ("image/webp",),

@@ -5,6 +5,12 @@ from enum import Enum, unique
 from types import MappingProxyType
 from typing import Any, override
 
+from pillow_heif import register_heif_opener
+
+# Pillow reads AVIF itself but needs this plugin for HEIC/HEIF. Registered here, as every module (and process) that
+# opens image data imports this one.
+register_heif_opener()
+
 type ImageDataReader = Callable[[], bytes]
 # XXX: ideally want to limit dict to "Self"
 type ImageMetadata = Mapping[str, str | int | float | dict]
@@ -16,7 +22,9 @@ class ImageType(Enum):
     Image type.
     """
 
+    AVIF = "avif"
     BMP = "bmp"
+    HEIC = "heic"
     JPG = "jpg"
     PNG = "png"
     WEBP = "webp"

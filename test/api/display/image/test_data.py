@@ -6,6 +6,7 @@ from PIL import Image as PilImage
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import DataBasedImage, ImageType
+from remote_eink.transformers import ImageTypeToPillowFormat
 from test._common import create_image
 from test.api.display.image._common import BaseTestDisplayImage
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
@@ -42,6 +43,23 @@ class TestDisplayImageData(BaseTestDisplayImage):
         with PilImage.open(BytesIO(result.data)) as returned:
             self.assertEqual((100, 50), returned.size)
         self.assertEqual(image.data, self.display_controller.image_store.get(image.identifier).data)
+
+    def test_get_with_max_edge_converts_formats_browsers_may_not_show(self):
+        for image_type in (ImageType.AVIF, ImageType.HEIC):
+            with self.subTest(image_type=image_type.name):
+                with BytesIO() as output:
+                    PilImage.new("RGB", (400, 200), "blue").save(output, ImageTypeToPillowFormat[image_type])
+                    image = DataBasedImage(str(uuid4()), output.getvalue(), image_type)
+                self.display_controller.image_store.add(image)
+
+                result = self.client.get(
+                    f"/display/{self.display_controller.identifier}/image/{image.identifier}/data?maxEdge=100"
+                )
+
+                self.assertEqual(HTTPStatus.OK, result.status_code)
+                self.assertEqual("image/jpeg", result.mimetype)
+                with PilImage.open(BytesIO(result.data)) as returned:
+                    self.assertEqual((100, 50), returned.size)
 
     def test_get_with_max_edge_larger_than_image(self):
         image = create_image()

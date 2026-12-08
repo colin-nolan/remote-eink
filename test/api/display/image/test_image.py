@@ -2,10 +2,12 @@ import json
 from http import HTTPStatus
 from io import BytesIO
 
+from PIL import Image as PilImage
 from requests_toolbelt import MultipartDecoder
 
 from remote_eink.api.display._common import ImageTypeToMimeTypes
 from remote_eink.images import FunctionBasedImage, ImageType
+from remote_eink.transformers import ImageTypeToPillowFormat
 from remote_eink.transformers.rotate import ROTATION_METADATA_KEY
 from test._common import create_image, set_content_type_header
 from test.api.display.image._common import BaseTestDisplayImage, create_image_upload_content
@@ -107,6 +109,19 @@ class TestDisplayImage(BaseTestDisplayImage):
         )
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual(image_2.data, self.display_controller.image_store.get(image_1.identifier).data)
+
+    def test_put_each_image_type(self):
+        for image_type in ImageType:
+            with self.subTest(image_type=image_type.name), BytesIO() as output:
+                PilImage.new("RGB", (8, 8), "red").save(output, ImageTypeToPillowFormat[image_type])
+                image = FunctionBasedImage(f"image.{image_type.value}", lambda data=output.getvalue(): data, image_type)
+                result = self.client.put(
+                    f"/display/{self.display_controller.identifier}/image/{image.identifier}",
+                    data=create_image_upload_content(image),
+                    content_type="multipart/form-data",
+                )
+                self.assertEqual(HTTPStatus.CREATED, result.status_code)
+                self.assertEqual(image, self.display_controller.image_store.get(image.identifier))
 
     def test_put_invalid_image(self):
         result = self.client.put(
