@@ -490,6 +490,12 @@ components:
           description: >-
             Whether the display device is drawing (or clearing) its screen right now, which can take seconds on
             e-paper.
+        sleeping:
+          type: boolean
+          readOnly: true
+          description: >-
+            Whether the display device is sleeping: put into its low-power state (for an e-paper panel, deep sleep
+            with its drawing voltages off), and not woken since. Its screen keeps showing what it last drew.
 
     ImageMetadata:
       type: object

@@ -105,6 +105,43 @@ class TestEpdlibDisplayDriver(TestCase):
         self.assertTrue(self.device.awake)
         self.assertEqual(self.driver.image, image)
 
+    def _fail_first_sleep(self):
+        """
+        Makes the device's next sleep fail part way, as an epdlib driver does: counted as asleep, but not put to sleep.
+        """
+        sleep = self.device.sleep
+        failed = False
+
+        def fail_once():
+            nonlocal failed
+            if failed:
+                return sleep()
+            failed = True
+            self.device.asleep = True
+            raise DisplayError("busy pin stayed on")
+
+        return patch.object(self.device, "sleep", side_effect=fail_once)
+
+    def test_sleep_after_failed_sleep_starts_device_again_and_sleeps_it(self):
+        with self._fail_first_sleep() as sleep:
+            with self.assertRaisesRegex(DisplayError, "busy pin stayed on"):
+                self.driver.sleep()
+            self.assertFalse(self.driver.sleeping)
+            with patch.object(self.device, "init", wraps=self.device.init) as init:
+                self.driver.sleep()
+                init.assert_called_once_with()
+        self.assertEqual(2, sleep.call_count)
+        self.assertTrue(self.device.asleep)
+        self.assertTrue(self.driver.sleeping)
+
+    def test_display_after_failed_sleep_starts_device_again(self):
+        image = _image()
+        with self._fail_first_sleep(), self.assertRaises(DisplayError):
+            self.driver.sleep()
+        self.driver.display(image)
+        self.assertTrue(self.device.awake)
+        self.assertEqual(self.driver.image, image)
+
     def test_write_failure_preserves_current_image(self):
         original = _image()
         self.driver.display(original)

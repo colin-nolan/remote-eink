@@ -38,6 +38,7 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
 
     @override
     def _display(self, image_data: bytes):
+        self._open()
         with self._fit(image_data) as image:
             self._device_driver.write(image)
 
@@ -54,14 +55,31 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
 
     @override
     def _clear(self):
+        self._open()
         self._device_driver.clear()
 
     @override
     def _sleep(self):
-        self._device_driver.sleep()
+        self._open()
+        try:
+            self._device_driver.sleep()
+        except Exception:
+            # epdlib counts the device as asleep once it starts putting it to sleep, so asking again would do nothing,
+            # yet a sleep that failed part way may have left it powered (e.g. it may not have reached deep sleep, or
+            # had its power switched off). Close it, so that it is started again and then put to sleep in full next
+            # time.
+            self._close_device()
+            raise
 
     @override
     def _wake(self):
+        self._open()
+        # epdlib wakes on write/clear. Reinitializing after sleep can reset the panel.
+
+    def _open(self):
+        """
+        Starts the device if it is closed (e.g. at first, or after a sleep that failed).
+        """
         if self._closed:
             try:
                 self._device_driver.init()
@@ -69,14 +87,18 @@ class EpdlibDisplayDriver(BaseDisplayDriver):
                 self._device_driver.close()
                 raise
             self._closed = False
-        # epdlib wakes on write/clear. Reinitializing after sleep can reset the panel.
+
+    def _close_device(self):
+        try:
+            self._device_driver.close()
+        finally:
+            self._closed = True
 
     def close(self):
         # Wait for any write in progress rather than closing the device under it.
         with self._lock:
             try:
-                self._device_driver.close()
+                self._close_device()
             finally:
-                self._closed = True
                 self._sleeping = True
                 self._image = None

@@ -49,3 +49,4 @@ class _DisplayControllerSchema(Schema):
     )
     image_orientation = fields.Integer(data_key="orientation")
     drawing = fields.Function(lambda display_controller: display_controller.driver.drawing)
+    sleeping = fields.Function(lambda display_controller: display_controller.driver.sleeping)

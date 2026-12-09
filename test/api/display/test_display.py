@@ -36,6 +36,14 @@ class TestDisplayApi(AppTestBase):
             (image["id"] for image in result.json["images"]),
         )
         self.assertIs(False, result.json["drawing"])
+        self.assertIs(False, result.json["sleeping"])
+
+    def test_get_while_sleeping(self):
+        display_controller = self.create_display_controller(number_of_images=1)
+        display_controller.driver.sleep()
+        self.assertIs(True, self.client.get(f"/display/{display_controller.identifier}").json["sleeping"])
+        display_controller.driver.wake()
+        self.assertIs(False, self.client.get(f"/display/{display_controller.identifier}").json["sleeping"])
 
     def test_get_while_drawing(self):
         display_controller = self.create_display_controller(number_of_images=1)
