@@ -119,7 +119,7 @@ class RotateImageTransformer(BaseMutableImageTransformer):
     @property
     @override
     def description(self) -> str:
-        return f"Rotates an image (currently by {self.angle} degrees)"
+        return "Rotates an image"
 
     def __init__(
         self,
@@ -194,9 +194,7 @@ class ImageRotationAwareRotateImageTransformer(RotateImageTransformer):
     @property
     @override
     def description(self) -> str:
-        return (
-            f"Rotates an image (currently by {self.angle} degrees, in addition to applying the image specific rotation)"
-        )
+        return "Rotates an image, in addition to applying the image specific rotation"
 
     @override
     def transform(self, image: Image) -> Image:

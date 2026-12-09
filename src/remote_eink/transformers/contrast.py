@@ -82,10 +82,7 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
     @property
     @override
     def description(self) -> str:
-        return (
-            f"Evens out large bright and dark areas, such as a bright sky over a dark foreground "
-            f"(strength {self.strength:g}, from 0 to 1), and scales detail by {self.detail:g}"
-        )
+        return "Evens out large bright and dark areas, such as a bright sky over a dark foreground"
 
     def __init__(
         self,

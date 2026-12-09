@@ -121,7 +121,6 @@ class TestContrastImageTransformer(AbstractTest.TestImageTransformer[ContrastIma
         self.assertEqual({"strength": 0.5, "detail": 1.5}, self.image_transformer.configuration)
         self.image_transformer.modify_configuration({"strength": 1, "detail": 0})
         self.assertEqual({"strength": 1.0, "detail": 0.0}, self.image_transformer.configuration)
-        self.assertIn("strength 1", self.image_transformer.description)
 
     def test_invalid_configuration_changes_nothing(self):
         for configuration in (
