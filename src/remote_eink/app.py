@@ -218,7 +218,8 @@ def create_app(
         raise ValueError(f"Maximum picture edge must be positive: {max_picture_edge}")
     app = FlaskApp(__name__)
     app.add_middleware(
-        CORSMiddleware,
+        # Connexion asks for a class of ASGI app, but builds it as Starlette middleware is built: with the app it wraps.
+        cast(Any, CORSMiddleware),
         position=MiddlewarePosition.BEFORE_EXCEPTION,
         allow_origins=["*"],
         allow_methods=["*"],
