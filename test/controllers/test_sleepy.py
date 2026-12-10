@@ -6,7 +6,9 @@ from unittest.mock import patch
 
 from remote_eink.controllers.base import SleepyDisplayController
 from remote_eink.controllers.simple import SimpleDisplayController
+from remote_eink.storage.configuration import InMemoryConfigurationStore
 from remote_eink.storage.image.memory import InMemoryImageStore
+from remote_eink.transformers.base import InvalidConfigurationError
 from test.drivers._common import DummyBaseDisplayDriver
 from test.storage._common import BLACK_IMAGE, WHITE_IMAGE
 
@@ -117,6 +119,50 @@ class TestSleepyDisplayController(unittest.TestCase):
         self.controller.display(WHITE_IMAGE.identifier)
         time.sleep(_SLEEP_AFTER * 2)
         self.assertFalse(self.device.sleeping)
+
+    def test_configuration_includes_sleep_time(self):
+        self.assertEqual({"sleep_after_seconds": _SLEEP_AFTER}, self.controller.configuration)
+
+    def test_shortening_sleep_time_counts_from_last_activity(self):
+        self.controller.sleep_after_seconds = 60
+        self.controller.start()
+        time.sleep(_SLEEP_AFTER)
+        self.assertFalse(self.device.sleeping)
+        self.controller.modify_configuration({"sleep_after_seconds": _SLEEP_AFTER / 2})
+        self.assertEqual(_SLEEP_AFTER / 2, self.controller.sleep_after_seconds)
+        # Already idle for longer than the new time.
+        self.assertTrue(_wait_until(lambda: self.device.sleeping, timeout=_SLEEP_AFTER / 2))
+
+    def test_lengthening_sleep_time_delays_sleep(self):
+        self.controller.start()
+        self.controller.sleep_after_seconds = 60
+        time.sleep(_SLEEP_AFTER * 2)
+        self.assertFalse(self.device.sleeping)
+
+    def test_rejects_invalid_sleep_time_without_change(self):
+        for value in (0, -1, 10**100, float("inf"), float("nan"), "60", None, True, {}, []):
+            with self.subTest(value=value):
+                with self.assertRaises(InvalidConfigurationError):
+                    self.controller.modify_configuration({"sleep_after_seconds": value})
+                with self.assertRaises(ValueError):
+                    self.controller.sleep_after_seconds = value
+                self.assertEqual(_SLEEP_AFTER, self.controller.sleep_after_seconds)
+
+    def test_rejects_unknown_settings_without_changing_sleep_time(self):
+        with self.assertRaises(InvalidConfigurationError):
+            self.controller.modify_configuration({"sleep_after_seconds": 60, "unknown": 1})
+        self.assertEqual(_SLEEP_AFTER, self.controller.sleep_after_seconds)
+
+    def test_saved_sleep_time_takes_precedence(self):
+        store = InMemoryConfigurationStore()
+        first = SleepyDisplayController(self.inner, 30, configuration_store=store)
+        first.sleep_after_seconds = 90
+        second = SleepyDisplayController(self.inner, 30, configuration_store=store)
+        self.assertEqual(90, second.sleep_after_seconds)
+
+    def test_rejects_invalid_constructor_sleep_time(self):
+        with self.assertRaises(ValueError):
+            SleepyDisplayController(self.inner, 0)
 
 
 if __name__ == "__main__":

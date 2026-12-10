@@ -181,3 +181,23 @@ class TestControllerConfigurationWithCycling(AppTestBase):
         self.assertEqual(HTTPStatus.OK, result.status_code)
         self.assertEqual(90, self.client.get(url).json["cycle_image_after_seconds"])
         self.assertEqual(90, inner.cycle_image_after_seconds)
+
+    def test_sleepy_controller_sleep_time(self):
+        inner = AutoCyclingDisplayController(DummyBaseDisplayDriver(), InMemoryImageStore())
+        self.addCleanup(inner.stop)
+        sleepy = SleepyDisplayController(inner, 300)
+        self.app_data.add_display_controller(sleepy)
+        url = f"/display/{sleepy.identifier}/controller/configuration"
+        self.assertEqual(300, self.client.get(url).json["sleep_after_seconds"])
+
+        result = self.client.patch(url, json={"sleep_after_seconds": 60, "cycle_image_after_seconds": 90})
+        self.assertEqual(HTTPStatus.OK, result.status_code)
+        self.assertEqual(60, result.json["sleep_after_seconds"])
+        self.assertEqual(90, result.json["cycle_image_after_seconds"])
+        self.assertEqual(60, sleepy.sleep_after_seconds)
+
+        for body in ({"sleep_after_seconds": 0}, {"sleep_after_seconds": 30, "cycle_image_after_seconds": 0}):
+            with self.subTest(body=body):
+                self.assertEqual(HTTPStatus.BAD_REQUEST, self.client.patch(url, json=body).status_code)
+                self.assertEqual(60, sleepy.sleep_after_seconds)
+                self.assertEqual(90, inner.cycle_image_after_seconds)

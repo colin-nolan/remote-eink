@@ -465,7 +465,10 @@ components:
       description: >
         Controller specific settings. An automatically cycling controller has `cycle_images` (boolean),
         `cycle_images_randomly` (boolean) and `cycle_image_after_seconds` (positive number).
-        Changing the interval restarts the countdown if cycling is enabled.
+        Changing the interval restarts the countdown if cycling is enabled. A controller that puts the display device to
+        sleep when idle also has `sleep_after_seconds` (positive number): how long after the last change to the display,
+        or the device being woken, it is put to sleep. Changing it counts from that time, so the device is put to sleep
+        straight away if it has been idle for longer.
 
     Display:
       type: object

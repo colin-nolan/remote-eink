@@ -1,6 +1,6 @@
 from abc import ABCMeta, abstractmethod
 from enum import Enum, auto, unique
-from threading import Lock, Timer
+from threading import TIMEOUT_MAX, Lock, Timer
 from time import monotonic
 from typing import Any, override
 
@@ -9,6 +9,7 @@ from loguru import logger
 from remote_eink.drivers.base import DisplayDriver, ListenableDisplayDriver
 from remote_eink.events import EventListenerController
 from remote_eink.images import Image
+from remote_eink.storage.configuration import ConfigurationStore, InMemoryConfigurationStore
 from remote_eink.storage.image.base import ImageStore
 from remote_eink.transformers import ImageTransformerSequence
 from remote_eink.transformers.base import InvalidConfigurationError
@@ -183,10 +184,32 @@ class SleepyDisplayController(ListenableDisplayController):
     to the display, the device being woken, or the start; a sleep that fails is tried again; and the device is checked
     again periodically after that, so that one left awake by anything else (e.g. a change to the display that failed
     part way) is put back to sleep.
+
+    Adds `sleep_after_seconds` to the wrapped controller's configuration.
     """
 
     # Longest time between checks that the device is asleep, once it has been idle long enough to sleep.
     RECHECK_SECONDS = 60.0
+    _SLEEP_AFTER_SECONDS = "sleep_after_seconds"
+
+    @property
+    def sleep_after_seconds(self) -> float:
+        """
+        Number of seconds that the display must be idle for before the device is put to sleep.
+        """
+        return self.configuration_store[self._SLEEP_AFTER_SECONDS]
+
+    @sleep_after_seconds.setter
+    def sleep_after_seconds(self, seconds: float):
+        """
+        Sets the idle time before sleeping, counted from the last activity (so the device sleeps straight away if it has
+        already been idle for longer).
+        :raises ValueError: if not a positive number of seconds that a timer can wait for
+        """
+        self._validate_sleep_after_seconds(seconds)
+        self.configuration_store[self._SLEEP_AFTER_SECONDS] = seconds
+        idle = monotonic() - self._last_activity
+        self._schedule_check(max(0.0, seconds - idle))
 
     @property
     def display_controller(self) -> ListenableDisplayController:
@@ -230,11 +253,22 @@ class SleepyDisplayController(ListenableDisplayController):
     @property
     @override
     def configuration(self) -> dict[str, Any]:
-        return self._display_controller.configuration
+        return {**self._display_controller.configuration, self._SLEEP_AFTER_SECONDS: self.sleep_after_seconds}
 
     @override
     def modify_configuration(self, configuration: dict[str, Any]):
-        self._display_controller.modify_configuration(configuration)
+        own = self._SLEEP_AFTER_SECONDS in configuration
+        if own:
+            try:
+                self._validate_sleep_after_seconds(configuration[self._SLEEP_AFTER_SECONDS])
+            except ValueError as e:
+                raise InvalidConfigurationError(configuration, f": {e}") from e
+        # Validates (and rejects, without changing anything) the rest before changing any of it.
+        self._display_controller.modify_configuration(
+            {key: value for key, value in configuration.items() if key != self._SLEEP_AFTER_SECONDS}
+        )
+        if own:
+            self.sleep_after_seconds = configuration[self._SLEEP_AFTER_SECONDS]
 
     @override
     def display(self, image_id: str):
@@ -252,15 +286,28 @@ class SleepyDisplayController(ListenableDisplayController):
     def apply_image_transforms(self, image: Image) -> Image:
         return self._display_controller.apply_image_transforms(image)
 
-    def __init__(self, display_controller: ListenableDisplayController, sleep_after_seconds: float = 300):
+    def __init__(
+        self,
+        display_controller: ListenableDisplayController,
+        sleep_after_seconds: float = 300,
+        *,
+        configuration_store: ConfigurationStore | None = None,
+    ):
         """
         Constructor.
         :param display_controller: the listenable display controller to wrap
-        :param sleep_after_seconds: the number of seconds after the display changes to sleep the device
+        :param sleep_after_seconds: the number of seconds after the display changes to sleep the device, when no saved
+                                    value exists
+        :param configuration_store: display settings store; a saved value takes precedence over the constructor default
+        :raises ValueError: if the sleep time is not a positive number of seconds that a timer can wait for
         """
         self._display_controller = display_controller
-        self._sleep_after_seconds = sleep_after_seconds
-        self._recheck_seconds = min(sleep_after_seconds, self.RECHECK_SECONDS)
+        self.configuration_store = (
+            configuration_store if configuration_store is not None else InMemoryConfigurationStore()
+        )
+        if self._SLEEP_AFTER_SECONDS not in self.configuration_store:
+            self._validate_sleep_after_seconds(sleep_after_seconds)
+            self.configuration_store[self._SLEEP_AFTER_SECONDS] = sleep_after_seconds
 
         self.started = False
         self._sleep_timer: Timer | None = None
@@ -286,9 +333,18 @@ class SleepyDisplayController(ListenableDisplayController):
                 self._sleep_timer.cancel()
                 self._sleep_timer = None
 
+    @property
+    def _recheck_seconds(self) -> float:
+        return min(self.sleep_after_seconds, self.RECHECK_SECONDS)
+
+    @staticmethod
+    def _validate_sleep_after_seconds(seconds: object):
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 < seconds <= TIMEOUT_MAX:
+            raise ValueError("Sleep time must be a positive number of seconds")
+
     def _on_activity(self):
         self._last_activity = monotonic()
-        self._schedule_check(self._sleep_after_seconds)
+        self._schedule_check(self.sleep_after_seconds)
 
     def _schedule_check(self, delay: float):
         with self._timer_lock:
@@ -305,10 +361,11 @@ class SleepyDisplayController(ListenableDisplayController):
         """
         Puts the device to sleep if it has been idle for the sleep time, then checks again later.
         """
+        sleep_after_seconds = self.sleep_after_seconds
         idle = monotonic() - self._last_activity
-        if idle < self._sleep_after_seconds:
-            # Something happened since this check was scheduled.
-            self._schedule_check(self._sleep_after_seconds - idle)
+        if idle < sleep_after_seconds:
+            # Something happened (or the sleep time changed) since this check was scheduled.
+            self._schedule_check(sleep_after_seconds - idle)
             return
         driver = self.driver
         # One that is drawing is not idle (the draw is checked again once it has finished).

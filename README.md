@@ -36,6 +36,16 @@ Changing the interval restarts the countdown if cycling is enabled; changing ran
 Updating either value while cycling is disabled keeps it disabled.
 Settings are kept in memory by default. Supply a configuration store to persist them across server restarts.
 
+`SleepyDisplayController`, which puts the display device to sleep when idle, adds a setting to those of the
+controller it wraps:
+
+| Setting | Value |
+| --- | --- |
+| `sleep_after_seconds` | Positive number of seconds after the last change to the display, or the device being woken, to put it to sleep |
+
+A change counts from that last activity: shortening the time below how long the device has been idle puts it to sleep
+straight away. Pass a `configuration_store` to `SleepyDisplayController` to keep the setting across server restarts.
+
 To support settings in another controller, override `configuration` and `modify_configuration` on
 `DisplayController`.
 
