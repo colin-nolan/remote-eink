@@ -1,19 +1,16 @@
-import math
 from enum import Enum, unique
 from io import BytesIO
 from types import MappingProxyType
-from typing import Any, override
+from typing import Annotated, override
 
-from PIL import ExifTags, ImageOps
+from PIL import ExifTags, ImageColor, ImageOps
 from PIL import Image as PilImage
+from pydantic import AfterValidator, Field
 
 from remote_eink.images import FunctionBasedImage, Image, ImageMetadata
 from remote_eink.storage.configuration import ConfigurationStore
-from remote_eink.transformers.base import (
-    BaseMutableImageTransformer,
-    ImageTypeToPillowFormat,
-    InvalidConfigurationError,
-)
+from remote_eink.transformers.base import ImageTypeToPillowFormat, InvalidConfigurationError
+from remote_eink.transformers.settings import Settings, SettingsImageTransformer
 
 ROTATION_METADATA_KEY = "rotation"
 
@@ -29,34 +26,52 @@ class RotateConfigurationParameter(Enum):
     FILL_COLOR = "fill_color"
 
 
-class RotateImageTransformer(BaseMutableImageTransformer):
+def _colour(value: str) -> str:
+    try:
+        ImageColor.getrgb(value)
+    except ValueError as e:
+        raise ValueError("must be a colour, such as white or #ffffff") from e
+    return value
+
+
+class RotateSettings(Settings):
+    angle: float = Field(description="Angle to rotate by, in degrees counter-clockwise")
+    expand: bool = Field(description="Whether to enlarge the picture to hold the whole of the rotated image")
+    fill_color: Annotated[str, AfterValidator(_colour)] = Field(
+        description="Colour of any area outside the rotated image", json_schema_extra={"format": "color"}
+    )
+
+
+class RotateImageTransformer(SettingsImageTransformer):
     """
     Transformer that rotates the image by a common angle (the rotation on the image itself is ignored).
     """
 
+    SETTINGS = RotateSettings
+
     @property
     def angle(self) -> float:
-        return self.configuration_store[self._configuration_key("angle")]
+        return self._setting(RotateConfigurationParameter.ANGLE.value)
 
     @angle.setter
     def angle(self, angle: float):
-        self.configuration_store[self._configuration_key("angle")] = angle
+        self.modify_configuration({RotateConfigurationParameter.ANGLE.value: angle})
 
     @property
     def expand(self) -> bool:
-        return self.configuration_store[self._configuration_key("expand")]
+        return self._setting(RotateConfigurationParameter.EXPAND.value)
 
     @expand.setter
     def expand(self, expand: bool):
-        self.configuration_store[self._configuration_key("expand")] = expand
+        self.modify_configuration({RotateConfigurationParameter.EXPAND.value: expand})
 
     @property
     def fill_color(self) -> str:
-        return self.configuration_store[self._configuration_key("fill_color")]
+        return self._setting(RotateConfigurationParameter.FILL_COLOR.value)
 
     @fill_color.setter
     def fill_color(self, fill_color: str):
-        self.configuration_store[self._configuration_key("fill_color")] = fill_color
+        self.modify_configuration({RotateConfigurationParameter.FILL_COLOR.value: fill_color})
 
     @staticmethod
     def rotate(image: Image, angle: float, expand: bool, fill_color: str) -> bytes:
@@ -86,38 +101,6 @@ class RotateImageTransformer(BaseMutableImageTransformer):
 
     @property
     @override
-    def configuration(self) -> dict[str, Any]:
-        return {
-            RotateConfigurationParameter.ANGLE.value: self.angle,
-            RotateConfigurationParameter.EXPAND.value: self.expand,
-            RotateConfigurationParameter.FILL_COLOR.value: self.fill_color,
-        }
-
-    @property
-    @override
-    def configuration_schema(self) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {
-                RotateConfigurationParameter.ANGLE.value: {
-                    "type": "number",
-                    "description": "Angle to rotate by, in degrees counter-clockwise",
-                },
-                RotateConfigurationParameter.EXPAND.value: {
-                    "type": "boolean",
-                    "description": "Whether to enlarge the picture to hold the whole of the rotated image",
-                },
-                RotateConfigurationParameter.FILL_COLOR.value: {
-                    "type": "string",
-                    "format": "color",
-                    "description": "Colour of any area outside the rotated image",
-                },
-            },
-            "additionalProperties": False,
-        }
-
-    @property
-    @override
     def description(self) -> str:
         return "Rotates an image"
 
@@ -140,28 +123,16 @@ class RotateImageTransformer(BaseMutableImageTransformer):
         :param fill_color: see `RotateImageTransformer.rotate`
         :param configuration_store: display settings store; saved values take precedence over defaults
         """
-        super().__init__(identifier, active, configuration_store=configuration_store)
-        for name, default in (("angle", angle), ("expand", expand), ("fill_color", fill_color)):
-            self.configuration_store.setdefault(self._configuration_key(name), default)
-
-    @override
-    def modify_configuration(self, configuration: dict[str, Any]):
-        # Validate the whole change before saving any property.
-        values = dict(configuration)
-        for key, value in configuration.items():
-            if key == RotateConfigurationParameter.ANGLE.value:
-                if isinstance(value, bool) or not isinstance(value, (int, float, str)):
-                    raise InvalidConfigurationError(configuration, f"{key} must be a number")
-                try:
-                    values[key] = float(value)
-                except (ValueError, OverflowError) as e:
-                    raise InvalidConfigurationError(configuration, f"{key} must be a number") from e
-                if not math.isfinite(values[key]):
-                    raise InvalidConfigurationError(configuration, f"{key} must be a finite number")
-            elif key not in (RotateConfigurationParameter.EXPAND.value, RotateConfigurationParameter.FILL_COLOR.value):
-                raise InvalidConfigurationError(configuration, f"unknown property: {key}")
-        for key, value in values.items():
-            setattr(self, key, value)
+        super().__init__(
+            identifier,
+            active,
+            {
+                RotateConfigurationParameter.ANGLE.value: angle,
+                RotateConfigurationParameter.EXPAND.value: expand,
+                RotateConfigurationParameter.FILL_COLOR.value: fill_color,
+            },
+            configuration_store=configuration_store,
+        )
 
     @override
     def transform(self, image: Image) -> Image:

@@ -1,13 +1,13 @@
-import math
 from io import BytesIO
-from typing import Any, override
+from typing import override
 
 from PIL import ExifTags, ImageMath, ImageOps
 from PIL import Image as PilImage
+from pydantic import Field
 
 from remote_eink.images import DataBasedImage, Image, ImageType
 from remote_eink.storage.configuration import ConfigurationStore
-from remote_eink.transformers.base import BaseMutableImageTransformer, InvalidConfigurationError
+from remote_eink.transformers.settings import Settings, SettingsImageTransformer
 
 # Size of the areas whose overall brightness is evened out, as a fraction of the image's longest edge.
 _AREA_FRACTION = 1 / 16
@@ -18,9 +18,20 @@ _EDGE_THRESHOLD = (0.1 * 255) ** 2
 # Percentage of the darkest and brightest pixels allowed to become black and white when stretching the brightness.
 _STRETCH_CUTOFF = 0.5
 _MID_GREY = 128
+_MAX_STRENGTH = 1.0
+_MAX_DETAIL = 4.0
 
 
-class ContrastImageTransformer(BaseMutableImageTransformer):
+class ContrastSettings(Settings):
+    strength: float = Field(
+        ge=0,
+        le=_MAX_STRENGTH,
+        description="How far to pull bright and dark areas towards mid-grey (1 makes them equal)",
+    )
+    detail: float = Field(ge=0, le=_MAX_DETAIL, description="How much to scale fine detail by (1 keeps it as it is)")
+
+
+class ContrastImageTransformer(SettingsImageTransformer):
     """
     Transformer that evens out large bright and dark areas, such as a bright sky over a dark foreground, and makes the
     most of the range from black to white. Suited to displays with little tonal range, such as black and white e-paper.
@@ -31,53 +42,27 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
     scaled by `detail`. Colour is kept: only brightness changes.
     """
 
+    SETTINGS = ContrastSettings
     STRENGTH = "strength"
     DETAIL = "detail"
-    MAX_STRENGTH = 1.0
-    MAX_DETAIL = 4.0
+    MAX_STRENGTH = _MAX_STRENGTH
+    MAX_DETAIL = _MAX_DETAIL
 
     @property
     def strength(self) -> float:
-        return self.configuration_store[self._configuration_key(self.STRENGTH)]
+        return self._setting(self.STRENGTH)
 
     @strength.setter
     def strength(self, strength: float):
-        self.configuration_store[self._configuration_key(self.STRENGTH)] = self._validated(self.STRENGTH, strength)
+        self.modify_configuration({self.STRENGTH: strength})
 
     @property
     def detail(self) -> float:
-        return self.configuration_store[self._configuration_key(self.DETAIL)]
+        return self._setting(self.DETAIL)
 
     @detail.setter
     def detail(self, detail: float):
-        self.configuration_store[self._configuration_key(self.DETAIL)] = self._validated(self.DETAIL, detail)
-
-    @property
-    @override
-    def configuration(self) -> dict[str, Any]:
-        return {self.STRENGTH: self.strength, self.DETAIL: self.detail}
-
-    @property
-    @override
-    def configuration_schema(self) -> dict[str, Any]:
-        return {
-            "type": "object",
-            "properties": {
-                self.STRENGTH: {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": self.MAX_STRENGTH,
-                    "description": "How far to pull bright and dark areas towards mid-grey (1 makes them equal)",
-                },
-                self.DETAIL: {
-                    "type": "number",
-                    "minimum": 0,
-                    "maximum": self.MAX_DETAIL,
-                    "description": "How much to scale fine detail by (1 keeps it as it is)",
-                },
-            },
-            "additionalProperties": False,
-        }
+        self.modify_configuration({self.DETAIL: detail})
 
     @property
     @override
@@ -103,19 +88,12 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
                        is; more than 1 makes it stand out, which can help it survive dithering
         :param configuration_store: display settings store; saved values take precedence over defaults
         """
-        super().__init__(identifier, active, configuration_store=configuration_store)
-        for name, default in ((self.STRENGTH, strength), (self.DETAIL, detail)):
-            self.configuration_store.setdefault(self._configuration_key(name), self._validated(name, default))
-
-    @override
-    def modify_configuration(self, configuration: dict[str, Any]):
-        # Validate the whole change before saving any of it.
-        try:
-            values = {key: self._validated(key, value) for key, value in configuration.items()}
-        except ValueError as e:
-            raise InvalidConfigurationError(configuration, str(e)) from e
-        for key, value in values.items():
-            setattr(self, key, value)
+        super().__init__(
+            identifier,
+            active,
+            {self.STRENGTH: strength, self.DETAIL: detail},
+            configuration_store=configuration_store,
+        )
 
     @override
     def transform(self, image: Image) -> Image:
@@ -138,16 +116,6 @@ class ContrastImageTransformer(BaseMutableImageTransformer):
             with result, BytesIO() as output:
                 result.save(output, "PNG", compress_level=1, exif=exif)
                 return DataBasedImage(image.identifier, output.getvalue(), ImageType.PNG, image.metadata)
-
-    def _validated(self, name: str, value: Any) -> float:
-        if name not in (self.STRENGTH, self.DETAIL):
-            raise ValueError(f"unknown property: {name}")
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-            raise ValueError(f"{name} must be a finite number")
-        maximum = self.MAX_STRENGTH if name == self.STRENGTH else self.MAX_DETAIL
-        if not 0 <= value <= maximum:
-            raise ValueError(f"{name} must be from 0 to {maximum:g}")
-        return float(value)
 
 
 def _even_out(luma: PilImage.Image, strength: float, detail: float) -> PilImage.Image:

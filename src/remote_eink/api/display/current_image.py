@@ -1,18 +1,18 @@
 from http import HTTPStatus
 
 from remote_eink.api.display._common import (
-    ImageSchema,
     RemoteThreadDisplayController,
     handle_display_controller_not_found_response,
+    image_reference,
 )
 
 
 @handle_display_controller_not_found_response
 def search(displayId: str):
-    display_controller = RemoteThreadDisplayController(displayId)
-    if display_controller.current_image is None:
+    current_image = RemoteThreadDisplayController(displayId).current_image
+    if current_image is None:
         return None, HTTPStatus.NOT_FOUND
-    return ImageSchema(only=["identifier"]).dump(display_controller.current_image), HTTPStatus.OK
+    return image_reference(current_image), HTTPStatus.OK
 
 
 @handle_display_controller_not_found_response

@@ -1,13 +1,11 @@
 from collections.abc import Iterable
 from http import HTTPStatus
 
-from marshmallow import Schema, fields
-
 from remote_eink import app_data
 from remote_eink.api.display._common import (
-    ImageSchema,
     RemoteThreadDisplayController,
     handle_display_controller_not_found_response,
+    image_reference,
     to_target_process,
 )
 
@@ -19,7 +17,17 @@ def search():
 @handle_display_controller_not_found_response
 def get(displayId: str):
     display_controller = RemoteThreadDisplayController(displayId)
-    return _DisplayControllerSchema().dump(display_controller), HTTPStatus.OK
+    current_image = display_controller.current_image
+    driver = display_controller.driver
+    return {
+        "id": display_controller.identifier,
+        "type": display_controller.friendly_type_name,
+        "storageType": display_controller.image_store.friendly_type_name,
+        "currentImage": image_reference(current_image) if current_image is not None else None,
+        "images": [image_reference(image) for image in display_controller.image_store.list()],
+        "drawing": driver.drawing,
+        "sleeping": driver.sleeping,
+    }, HTTPStatus.OK
 
 
 @to_target_process
@@ -31,22 +39,3 @@ def _get_display_controller_ids(app_id: str) -> Iterable[str]:
     """
     data = app_data.apps_data[app_id]
     return tuple(data.display_controllers.keys())
-
-
-class _DisplayControllerSchema(Schema):
-    identifier = fields.Str(data_key="id")
-    display_controller_type = fields.Function(
-        lambda display_controller: display_controller.friendly_type_name, data_key="type"
-    )
-    image_storage_type = fields.Function(
-        lambda display_controller: display_controller.image_store.friendly_type_name, data_key="storageType"
-    )
-    current_image = fields.Nested(ImageSchema, only=["identifier"], data_key="currentImage")
-    images = fields.Function(
-        lambda display_controller: ImageSchema(only=["identifier"]).dump(
-            display_controller.image_store.list(), many=True
-        )
-    )
-    image_orientation = fields.Integer(data_key="orientation")
-    drawing = fields.Function(lambda display_controller: display_controller.driver.drawing)
-    sleeping = fields.Function(lambda display_controller: display_controller.driver.sleeping)

@@ -3,7 +3,6 @@ from http import HTTPStatus
 from typing import Any, overload, override
 
 from flask import current_app, make_response
-from marshmallow import Schema, fields
 
 from remote_eink import app_data
 from remote_eink.app import APP_ID_PROPERTY
@@ -28,8 +27,13 @@ MimeTypeToImageType = {
 }
 
 
-class ImageSchema(Schema):
-    identifier = fields.Str(data_key="id")
+def image_reference(image: Image) -> dict[str, str]:
+    """
+    Gets how the given image is referred to in responses.
+    :param image: image to refer to
+    :return: reference holding the image's ID
+    """
+    return {"id": image.identifier}
 
 
 class DisplayControllerNotFoundError(RuntimeError):

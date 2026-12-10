@@ -3,8 +3,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from marshmallow import ValidationError
-
 from remote_eink.images import ImageType
 from remote_eink.storage.manifest.tiny_db import TinyDbManifest
 
@@ -42,5 +40,5 @@ class TestTinyDbManifest(unittest.TestCase):
                     }
                 )
             )
-            with self.assertRaises(ValidationError):
+            with self.assertRaisesRegex(ValueError, "Unknown image type in manifest: INVALID"):
                 TinyDbManifest(str(path)).get_by_image_id("bad")

@@ -10,6 +10,7 @@ from PIL import Image as PilImage
 
 from remote_eink.images import FunctionBasedImage, Image, ImageType
 from remote_eink.transformers import ImageTypeToPillowFormat
+from remote_eink.transformers.base import InvalidConfigurationError
 from remote_eink.transformers.rotate import (
     ROTATION_METADATA_KEY,
     ImageRotationAwareRotateImageTransformer,
@@ -127,7 +128,7 @@ class BaseTest[RotatingImageTransformerType: RotateImageTransformer](
 
     def test_modify_configuration(self):
         image_transformer = self.create_image_transformer(
-            angle=EXAMPLE_EXPAND, expand=EXAMPLE_EXPAND, fill_color=EXAMPLE_FILL_COLOR
+            angle=EXAMPLE_ANGLE, expand=EXAMPLE_EXPAND, fill_color=EXAMPLE_FILL_COLOR
         )
         assert image_transformer.configuration != self.image_transformer.configuration
         image_transformer.modify_configuration(self.image_transformer.configuration)
@@ -150,6 +151,43 @@ class BaseTest[RotatingImageTransformerType: RotateImageTransformer](
             },
             image_transformer.configuration,
         )
+
+    def test_invalid_configuration_changes_nothing(self):
+        configuration = self.image_transformer.configuration
+        for invalid in (
+            {RotateConfigurationParameter.ANGLE.value: "90"},
+            {RotateConfigurationParameter.ANGLE.value: True},
+            {RotateConfigurationParameter.ANGLE.value: math.inf},
+            {RotateConfigurationParameter.EXPAND.value: "yes"},
+            {RotateConfigurationParameter.EXPAND.value: 1},
+            {RotateConfigurationParameter.FILL_COLOR.value: 1},
+            {RotateConfigurationParameter.FILL_COLOR.value: "not-a-colour"},
+            {RotateConfigurationParameter.ANGLE.value: 90, "unknown": 1},
+        ):
+            with self.subTest(configuration=invalid):
+                with self.assertRaises(InvalidConfigurationError):
+                    self.image_transformer.modify_configuration(invalid)
+                self.assertEqual(configuration, self.image_transformer.configuration)
+
+    def test_rejection_explains_each_invalid_setting(self):
+        with self.assertRaises(InvalidConfigurationError) as raised:
+            self.image_transformer.modify_configuration(
+                {RotateConfigurationParameter.EXPAND.value: "yes", RotateConfigurationParameter.FILL_COLOR.value: "?"}
+            )
+        self.assertEqual(
+            "expand must be true or false; fill_color must be a colour, such as white or #ffffff",
+            raised.exception.details,
+        )
+
+    def test_rejects_invalid_defaults(self):
+        with self.assertRaises(ValueError):
+            self.create_image_transformer(fill_color="not-a-colour")
+
+    def test_schema_describes_settings(self):
+        schema = self.image_transformer.configuration_schema
+        self.assertEqual(set(self.image_transformer.configuration), set(schema["properties"]))
+        self.assertFalse(schema["additionalProperties"])
+        self.assertEqual("color", schema["properties"][RotateConfigurationParameter.FILL_COLOR.value]["format"])
 
 
 class TestRotateImageTransformer(BaseTest[RotateImageTransformer]):

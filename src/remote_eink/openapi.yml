@@ -136,7 +136,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ImageTransformer"
+              $ref: "#/components/schemas/ImageTransformerChange"
       responses:
         200:
           description: Configuration updated.
@@ -449,7 +449,7 @@ components:
           description: Whether the image transformer is active
         position:
           type: integer
-          description: Position in image processing pipeline, where `1` is first.
+          description: Position in image processing pipeline, where `0` is first.
         configuration:
           type: object
           description: Transformer configuration (transformer specific content)
@@ -459,6 +459,23 @@ components:
           description: >-
             JSON Schema describing the configuration (e.g. each setting's type, minimum and maximum), so that suitable
             controls can be offered. Empty if the transformer does not describe its configuration.
+
+    ImageTransformerChange:
+      type: object
+      additionalProperties: false
+      properties:
+        active:
+          type: boolean
+          description: Whether the image transformer is active
+        position:
+          type: integer
+          minimum: 0
+          description: >-
+            Position in image processing pipeline, where `0` is first. A position past the end moves the image
+            transformer to the end.
+        configuration:
+          type: object
+          description: Settings to change, as described by the image transformer's `configurationSchema`
 
     ControllerConfiguration:
       type: object
@@ -485,8 +502,6 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ResourceId"
-        orientation:
-          type: integer
         drawing:
           type: boolean
           readOnly: true
@@ -502,6 +517,12 @@ components:
 
     ImageMetadata:
       type: object
+      properties:
+        rotation:
+          type: number
+          description: >-
+            Degrees counter-clockwise to rotate the image by, in addition to the display's own rotation (applied by an
+            image transformer that is aware of image rotation)
 
     Image:
       type: object

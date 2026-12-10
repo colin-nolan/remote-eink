@@ -1,33 +1,34 @@
-from typing import Any, cast, override
+from collections.abc import Mapping
+from typing import Any, override
 
-from marshmallow import Schema, fields, post_load
 from tinydb import Query, TinyDB
 
 from remote_eink.images import ImageMetadata, ImageType
 from remote_eink.storage.manifest.base import Manifest, ManifestAlreadyExistsError, ManifestRecord
 
 
-class _ManifestRecordSchema(Schema):
-    """
-    Marshmallow schema for `ManifestRecord`.
-    """
+def _to_document(record: ManifestRecord) -> dict[str, Any]:
+    # Image types are kept by name (e.g. "JPG").
+    return {
+        "id": record.identifier,
+        "image_type": record.image_type.name,
+        "metadata": dict(record.metadata),
+        "storage_location": record.storage_location,
+    }
 
-    identifier = fields.Str(data_key="id")
-    image_type = fields.Enum(ImageType)
-    metadata = fields.Dict()
-    storage_location = fields.Str()
 
-    @post_load
-    def make_manifest_record(self, data, **kwargs):
-        return ManifestRecord(**data)
+def _to_record(document: Mapping[str, Any]) -> ManifestRecord:
+    try:
+        image_type = ImageType[document["image_type"]]
+    except KeyError as e:
+        raise ValueError(f"Unknown image type in manifest: {document['image_type']}") from e
+    return ManifestRecord(document["id"], image_type, document["metadata"], document["storage_location"])
 
 
 class TinyDbManifest(Manifest):
     """
     TinyDB backed manifest implementation.
     """
-
-    _MANIFEST_RECORD_SCHEMA = _ManifestRecordSchema()
 
     @property
     def database_location(self) -> str:
@@ -47,7 +48,7 @@ class TinyDbManifest(Manifest):
             if len(record) == 0:
                 return None
             assert len(record) == 1
-            return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
+            return _to_record(record[0])
 
     @override
     def get_by_storage_location(self, storage_location: str) -> ManifestRecord | None:
@@ -56,13 +57,12 @@ class TinyDbManifest(Manifest):
             if len(record) == 0:
                 return None
             assert len(record) == 1
-            return cast(ManifestRecord, TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(record[0]))
+            return _to_record(record[0])
 
     @override
     def list(self) -> list[ManifestRecord]:
         with self._get_database_connection() as database:
-            records = database.all()
-            return cast(list[ManifestRecord], TinyDbManifest._MANIFEST_RECORD_SCHEMA.load(records, many=True))
+            return [_to_record(record) for record in database.all()]
 
     @override
     def add(self, image_id: str, image_type: ImageType, image_metadata: ImageMetadata, storage_location: str):
@@ -70,9 +70,8 @@ class TinyDbManifest(Manifest):
             raise ManifestAlreadyExistsError(image_id)
         assert storage_location is not None
         manifest_record = ManifestRecord(image_id, image_type, image_metadata, storage_location)
-        manifest_record_as_json = cast(dict[str, Any], TinyDbManifest._MANIFEST_RECORD_SCHEMA.dump(manifest_record))
         with self._get_database_connection() as database:
-            database.insert(manifest_record_as_json)
+            database.insert(_to_document(manifest_record))
 
     @override
     def update_metadata(self, image_id: str, image_metadata: ImageMetadata) -> bool:

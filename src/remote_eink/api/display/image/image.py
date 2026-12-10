@@ -8,10 +8,10 @@ from requests_toolbelt import MultipartEncoder
 
 from remote_eink.api.display._common import (
     CONTENT_TYPE_HEADER,
-    ImageSchema,
     ImageTypeToMimeTypes,
     RemoteThreadImageStore,
     handle_display_controller_not_found_response,
+    image_reference,
 )
 from remote_eink.api.display.image._common import (
     put_image,
@@ -21,7 +21,7 @@ from remote_eink.api.display.image._common import (
 @handle_display_controller_not_found_response
 def search(displayId: str):
     images = RemoteThreadImageStore(displayId).list()
-    return ImageSchema(only=["identifier"]).dump(images, many=True), HTTPStatus.OK
+    return [image_reference(image) for image in images], HTTPStatus.OK
 
 
 @handle_display_controller_not_found_response
