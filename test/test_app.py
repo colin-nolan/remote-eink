@@ -52,16 +52,25 @@ class TestShutdownFailures(unittest.TestCase):
         _CALLBACK_RELEASE.set()
         destroy_app(self.app)
 
-    def test_request_timeout_returns_504_and_disconnected_pipe_returns_503(self):
-        with (
-            patch.object(AppData, "display_controllers", new_callable=PropertyMock, side_effect=_blocking_callback),
-            self.app.test_client() as client,
-        ):
-            with client.get("/display", buffered=True) as response:
+    def test_request_timeout_returns_504_and_later_requests_use_a_new_pipe(self):
+        with self.app.test_client() as client:
+            with (
+                patch.object(AppData, "display_controllers", new_callable=PropertyMock, side_effect=_blocking_callback),
+                client.get("/display", buffered=True) as response,
+            ):
                 self.assertEqual(504, response.status_code)
+            self.assertTrue(_CALLBACK_STARTED.is_set())
+            # Answered while the timed-out callback is still running.
             with client.get("/display", buffered=True) as response:
-                self.assertEqual(503, response.status_code)
-        self.assertTrue(_CALLBACK_STARTED.is_set())
+                self.assertEqual(200, response.status_code)
+        self.assertTrue(self.pipe.sender.closed)
+        self.assertIsNot(self.pipe, self.data.communication_pipe)
+
+    def test_closed_pipe_is_not_replaced_once_destroyed(self):
+        destroy_app(self.app)
+        self.assertTrue(self.pipe.sender.closed)
+        with self.assertRaisesRegex(RuntimeError, "destroyed"):
+            self.data.communication_pipe
 
     def test_destroy_stops_receiver_workers_and_closes_connections(self):
         with self.app.test_client() as client, client.get("/display", buffered=True) as response:

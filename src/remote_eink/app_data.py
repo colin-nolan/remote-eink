@@ -1,7 +1,9 @@
 import os
 from collections.abc import Callable, Iterable, Mapping
-from threading import Thread
+from threading import Lock, Thread
 from typing import Any
+
+from loguru import logger
 
 from remote_eink.controllers.base import DisplayController
 from remote_eink.multiprocess import DEFAULT_REQUEST_TIMEOUT, CommunicationPipe, _validate_timeout
@@ -30,9 +32,19 @@ class AppData:
 
     @property
     def communication_pipe(self) -> CommunicationPipe:
-        if self._communication_pipe is None:
-            raise RuntimeError("Application data has been destroyed")
-        return self._communication_pipe
+        """
+        The pipe to send requests to this process on. A pipe discarded after a failed request (e.g. one that timed out)
+        is replaced, so that one failure does not fail every later request.
+        """
+        with self._pipe_lock:
+            if self._communication_pipe is None:
+                raise RuntimeError("Application data has been destroyed")
+            if self._communication_pipe.sender.closed and not self._destroying and os.getpid() == self._created_pid:
+                logger.info("Replacing discarded interprocess connection")
+                # The discarded pipe's receiver stops once its request (if any) finishes.
+                self._communication_pipe.close()
+                self._start_receiver()
+            return self._communication_pipe
 
     @property
     @_use_only_in_created_process
@@ -54,7 +66,14 @@ class AppData:
         for display_controller in display_controllers:
             self.add_display_controller(display_controller)
 
-        communication_pipe = CommunicationPipe(request_timeout)
+        self._request_timeout = request_timeout
+        self._pipe_lock = Lock()
+        # Once set, a closed pipe is left closed rather than replaced.
+        self._destroying = False
+        self._start_receiver()
+
+    def _start_receiver(self):
+        communication_pipe = CommunicationPipe(self._request_timeout)
         self._communication_pipe = communication_pipe
         self._receiver_thread = Thread(target=communication_pipe.receiver.run, name="remote-eink-receiver", daemon=True)
         self._receiver_thread.start()
@@ -83,11 +102,15 @@ class AppData:
         Functionally destroy the app data by clearing its data and stopping the communication receiver.
         """
         _validate_timeout(timeout_in_seconds)
-        if self._communication_pipe is None:
+        with self._pipe_lock:
+            self._destroying = True
+            communication_pipe, receiver_thread = self._communication_pipe, self._receiver_thread
+        if communication_pipe is None:
             return
-        self._communication_pipe.close()
-        self._receiver_thread.join(timeout_in_seconds)
-        if self._receiver_thread.is_alive():
+        communication_pipe.close()
+        receiver_thread.join(timeout_in_seconds)
+        if receiver_thread.is_alive():
             raise TimeoutError("Interprocess receiver did not stop before the shutdown deadline")
-        self._communication_pipe = None
+        with self._pipe_lock:
+            self._communication_pipe = None
         self._display_controllers.clear()

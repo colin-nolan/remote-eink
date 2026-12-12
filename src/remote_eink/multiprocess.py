@@ -151,6 +151,11 @@ class RequestSender:
         finally:
             self._lock.release()
 
+    @property
+    def closed(self) -> bool:
+        """Whether the connection has been closed (e.g. discarded after a failed request), so no request can be sent."""
+        return self._connection.closed
+
     def close(self):
         # Do not acquire the request lock: shutdown must also interrupt an in-flight request.
         self._connection.close()
