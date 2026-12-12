@@ -52,39 +52,68 @@ class TestLocalDisplayShutdown(unittest.TestCase):
         driver = LocalDisplayDriver()
         process = driver._window_process = Mock()
         process.is_alive.side_effect = [True, False]
-        try:
-            self.assertFalse(driver.wait_until_closed(timeout=0.2))
-            self.assertTrue(driver.wait_until_closed(timeout=0.2))
-            self.assertEqual(2, process.join.call_count)
-            process.join.assert_called_with(timeout=0.2)
-        finally:
-            driver._parent_connection.close()
-            driver._child_connection.close()
+        self.assertFalse(driver.wait_until_closed(timeout=0.2))
+        self.assertTrue(driver.wait_until_closed(timeout=0.2))
+        self.assertEqual(2, process.join.call_count)
+        process.join.assert_called_with(timeout=0.2)
 
     def test_stop_does_not_write_to_image_pipe_and_can_be_repeated(self):
         driver = LocalDisplayDriver()
         process = driver._window_process = Mock(is_alive=Mock(return_value=False))
-        try:
-            with patch.object(driver, "_parent_connection") as connection:
-                driver.stop()
-                driver.stop()
-                connection.send.assert_not_called()
-            self.assertTrue(driver._stop_requested.is_set())
-            process.join.assert_called_once_with(timeout=5)
-            process.close.assert_called_once()
-        finally:
-            driver._parent_connection.close()
-            driver._child_connection.close()
+        connection = driver._connection = Mock()
+        driver.stop()
+        driver.stop()
+        connection.send.assert_not_called()
+        connection.close.assert_called_once()
+        self.assertIsNone(driver._connection)
+        self.assertTrue(driver._stop_requested.is_set())
+        process.join.assert_called_once_with(timeout=5)
+        process.close.assert_called_once()
 
     def test_unresponsive_window_is_terminated(self):
         driver = LocalDisplayDriver()
         process = driver._window_process = Mock()
         process.is_alive.side_effect = [True, False, False]
-        try:
+        driver.stop()
+        process.terminate.assert_called_once()
+        process.close.assert_called_once()
+        self.assertIsNone(driver._window_process)
+
+
+class TestLocalDisplayWindowClosed(unittest.TestCase):
+    def test_display_fails_rather_than_blocks_once_window_has_gone(self):
+        driver = LocalDisplayDriver()
+        with patch("remote_eink.drivers.local.Process") as process_type:
+            process_type.return_value.is_alive.return_value = True
+            driver.start()
+            try:
+                # More than a pipe holds, which would block if anything else kept the window's end open.
+                with self.assertRaises(BrokenPipeError):
+                    driver._display(b"x" * (4 * 1024 * 1024))
+            finally:
+                process_type.return_value.is_alive.return_value = False
+                driver.stop()
+
+    def test_closed_window_is_opened_again_to_display(self):
+        driver = LocalDisplayDriver()
+        with patch("remote_eink.drivers.local.Process") as process_type:
+            closed_window, window = Mock(), Mock()
+            closed_window.is_alive.return_value = False
+            window.is_alive.return_value = True
+            process_type.side_effect = [closed_window, window]
+            driver.start()
+            first_connection = driver._connection
+            assert first_connection is not None
+            with patch("remote_eink.drivers.local.Pipe", return_value=(Mock(), Mock())) as pipe:
+                driver._display(b"image")
+                (connection, _) = pipe.return_value
+            closed_window.close.assert_called_once()
+            self.assertTrue(first_connection.closed)
+            window.start.assert_called_once()
+            connection.send.assert_called_once_with(b"image")
+            window.is_alive.return_value = False
             driver.stop()
-            process.terminate.assert_called_once()
-            process.close.assert_called_once()
-            self.assertIsNone(driver._window_process)
-        finally:
-            driver._parent_connection.close()
-            driver._child_connection.close()
+
+    def test_display_before_start_is_an_error(self):
+        with self.assertRaisesRegex(RuntimeError, "not started"):
+            LocalDisplayDriver()._display(b"image")

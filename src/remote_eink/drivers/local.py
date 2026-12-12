@@ -22,17 +22,26 @@ class LocalDisplayDriver(BaseDisplayDriver):
 
     def __init__(self):
         super().__init__()
-        self._parent_connection, self._child_connection = Pipe()
+        self._connection: Connection | None = None
         self._window_process = None
         self._stop_requested = Event()
 
     @override
     def _display(self, image_data: bytes):
-        self._parent_connection.send(image_data)
+        self._send(image_data)
 
     @override
     def _clear(self):
-        self._parent_connection.send(b"")
+        self._send(b"")
+
+    def _send(self, image_data: bytes):
+        # A closed window is opened again: writing to it would otherwise block once the pipe is full.
+        if self._window_process is not None and not self._window_process.is_alive():
+            self.stop()
+            self.start()
+        if self._connection is None:
+            raise RuntimeError("Local display window not started")
+        self._connection.send(image_data)
 
     @override
     def _sleep(self):
@@ -46,10 +55,11 @@ class LocalDisplayDriver(BaseDisplayDriver):
         # Mac (at least) requires UI updates to be made on the main thread. Running the display window as a separate
         # process to separate its need to be on the main.
         self._stop_requested.clear()
-        self._window_process = Process(
-            target=_run_local_screen_window, args=(self._child_connection, self._stop_requested)
-        )
+        self._connection, child_connection = Pipe()
+        self._window_process = Process(target=_run_local_screen_window, args=(child_connection, self._stop_requested))
         self._window_process.start()
+        # Only the window keeps the other end open, so writing fails rather than blocks once the window has gone.
+        child_connection.close()
 
     def wait_until_closed(self, timeout: float | None = None) -> bool:
         """Wait for the window process to exit; return False if the timeout expires."""
@@ -73,6 +83,9 @@ class LocalDisplayDriver(BaseDisplayDriver):
                 raise TimeoutError("Local display process did not stop")
             self._window_process.close()
             self._window_process = None
+        if self._connection is not None:
+            self._connection.close()
+            self._connection = None
 
 
 def _run_local_screen_window(connection: Connection, stop_requested: ProcessEvent):
