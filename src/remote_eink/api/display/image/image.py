@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from flask import Response, make_response, request
 from requests_toolbelt import MultipartEncoder
+from werkzeug.datastructures import FileStorage
 
 from remote_eink.api.display._common import (
     CONTENT_TYPE_HEADER,
@@ -40,7 +41,9 @@ def get(imageId: str, displayId: str) -> Response:
     return Response(multipart_content.to_string(), mimetype=multipart_content.content_type)
 
 
-def put(imageId: str, displayId: str, **kwargs) -> Response:
+def put(
+    imageId: str, displayId: str, body: dict, data: FileStorage | None = None, *, overwrite: bool = True
+) -> Response:
     content_type = request.headers.get(CONTENT_TYPE_HEADER)
 
     if content_type is None or not content_type.startswith("multipart/form-data"):
@@ -48,31 +51,24 @@ def put(imageId: str, displayId: str, **kwargs) -> Response:
             f"Unsupported content type (expected 'multipart/form-data'): {CONTENT_TYPE_HEADER}",
             HTTPStatus.BAD_REQUEST,
         )
-    try:
-        data = kwargs["data"]
-    except KeyError:
+    if data is None:
         return make_response(
             "No data supplied",
             HTTPStatus.BAD_REQUEST,
         )
 
-    content_type = kwargs["data"].content_type
-    metadata = kwargs["body"]["metadata"]
-    data = data.stream.read()
-
-    del kwargs["body"]
-    del kwargs["data"]
-
-    if "overwrite" not in kwargs:
-        kwargs["overwrite"] = True
-
     return put_image(
-        image_id=imageId, display_id=displayId, content_type=content_type, data=data, metadata=metadata, **kwargs
+        image_id=imageId,
+        display_id=displayId,
+        content_type=data.content_type,
+        data=data.stream.read(),
+        metadata=body["metadata"],
+        overwrite=overwrite,
     )
 
 
-def post(**kwargs) -> Response:
-    return put(str(uuid4()), **kwargs, overwrite=False)
+def post(displayId: str, body: dict, data: FileStorage | None = None) -> Response:
+    return put(str(uuid4()), displayId, body, data, overwrite=False)
 
 
 @handle_display_controller_not_found_response

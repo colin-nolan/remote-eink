@@ -1,5 +1,7 @@
 import asyncio
+import hmac
 import os
+import re
 import time
 from collections.abc import Collection
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -7,12 +9,18 @@ from threading import Event, Lock, Thread, current_thread
 from typing import Any, cast, override
 from uuid import uuid4
 
+import yaml
 from a2wsgi import ASGIMiddleware
 from a2wsgi.asgi import ASGIResponder
 from a2wsgi.asgi_typing import ASGIApp, ReceiveEvent, SendEvent
 from connexion.apps.flask import FlaskApp
+from connexion.exceptions import OAuthProblem
+from connexion.lifecycle import ConnexionRequest, ConnexionResponse
 from connexion.middleware import MiddlewarePosition
+from connexion.problem import problem
+from connexion.security import BearerSecurityHandler
 from flask import Flask, Response, current_app
+from loguru import logger
 from starlette.middleware.cors import CORSMiddleware
 
 from remote_eink.app_data import AppData, apps_data
@@ -24,6 +32,40 @@ OPEN_API_LOCATION = os.path.join(os.path.dirname(os.path.realpath(__file__)), "o
 APP_ID_PROPERTY = "APP_ID"
 MAX_PICTURE_EDGE_PROPERTY = "MAX_PICTURE_EDGE"
 DEFAULT_SHUTDOWN_TIMEOUT = 5.0
+# The characters of a bearer token (RFC 6750), which is what can be sent in the Authorization header.
+_API_TOKEN_PATTERN = re.compile(r"[A-Za-z0-9\-._~+/]+=*")
+
+
+def _load_specification(api_token: str | None) -> dict:
+    with open(OPEN_API_LOCATION, "rb") as file:
+        specification = yaml.safe_load(file)
+    if api_token is None:
+        # Without a token, every request is allowed.
+        del specification["security"]
+    return specification
+
+
+def _api_token_security_handler(api_token: str) -> type[BearerSecurityHandler]:
+    """Security handler that accepts only the given token as a bearer token."""
+    expected = api_token.encode()
+
+    def check_token(token: str) -> dict | None:
+        # Constant time, so that response times do not give the token away.
+        return {} if hmac.compare_digest(token.encode(), expected) else None
+
+    class _ApiTokenSecurityHandler(BearerSecurityHandler):
+        @override
+        def _resolve_func(self, security_scheme):
+            return check_token
+
+    return _ApiTokenSecurityHandler
+
+
+def _reject_unauthorized(request: ConnexionRequest, error: Exception) -> ConnexionResponse:
+    assert isinstance(error, OAuthProblem)
+    logger.warning("Rejected {} {}: {}", request.method, request.url, error.detail)
+    # A 401 response must name the scheme to authenticate with (RFC 9110).
+    return problem(401, "Unauthorized", error.detail, headers={"WWW-Authenticate": "Bearer"})
 
 
 class _ASGIResponder(ASGIResponder):
@@ -205,6 +247,7 @@ def create_app(
     *,
     request_timeout: float = DEFAULT_REQUEST_TIMEOUT,
     max_picture_edge: int | None = None,
+    api_token: str | None = None,
 ) -> Flask:
     """
     Create an app with a deadline for each interprocess request.
@@ -212,10 +255,17 @@ def create_app(
     :param request_timeout: seconds allowed for each interprocess request
     :param max_picture_edge: longest edge, in pixels, of pictures to keep: larger uploads are shrunk to it (see
         `remote_eink.transformers.resize.limit_picture_size`); `None` keeps them as uploaded
+    :param api_token: token that every API request must give as `Authorization: Bearer API_TOKEN`; `None` lets any
+        request through
     """
     _validate_timeout(request_timeout)
     if max_picture_edge is not None and max_picture_edge < 1:
         raise ValueError(f"Maximum picture edge must be positive: {max_picture_edge}")
+    if api_token is not None and not _API_TOKEN_PATTERN.fullmatch(api_token):
+        raise ValueError(
+            "API token must be letters, digits and - . _ ~ + /, optionally followed by =, such as one made with "
+            "`openssl rand -base64 32`"
+        )
     app = FlaskApp(__name__)
     app.add_middleware(
         # Connexion asks for a class of ASGI app, but builds it as Starlette middleware is built: with the app it wraps.
@@ -225,7 +275,13 @@ def create_app(
         allow_methods=["*"],
         allow_headers=["*"],
     )
-    app.add_api(OPEN_API_LOCATION, resolver=CustomRestResolver("remote_eink.api"), strict_validation=False)
+    app.add_api(
+        _load_specification(api_token),
+        resolver=CustomRestResolver("remote_eink.api"),
+        strict_validation=False,
+        security_map=None if api_token is None else {"bearer": _api_token_security_handler(api_token)},
+    )
+    app.add_error_handler(OAuthProblem, _reject_unauthorized)
     data = AppData(display_controllers, request_timeout=request_timeout)
     try:
         runtime = _MiddlewareRuntime(app, request_timeout)

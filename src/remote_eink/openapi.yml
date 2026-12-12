@@ -13,6 +13,10 @@ servers:
         default: http://localhost:8080
         description: Base URL of your remote eInk server
 
+# Servers started without an API token accept every request.
+security:
+  - apiToken: []
+
 paths:
   /display:
     get:
@@ -404,6 +408,14 @@ paths:
           description: Set device's sleep status as instructed.
 
 components:
+  securitySchemes:
+    apiToken:
+      type: http
+      scheme: bearer
+      description: >
+        The API token the server was started with, sent as `Authorization: Bearer API_TOKEN`. Requests without it, or
+        with a different token, are rejected with `401`.
+
   parameters:
     displayId:
       name: displayId

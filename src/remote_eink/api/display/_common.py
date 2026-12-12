@@ -1,4 +1,5 @@
 from collections.abc import Callable, Iterator, Sequence
+from functools import wraps
 from http import HTTPStatus
 from typing import Any, overload, override
 
@@ -43,6 +44,9 @@ class DisplayControllerNotFoundError(RuntimeError):
 
 
 def handle_display_controller_not_found_response(wrappable: Callable) -> Callable:
+    # Keeps the handler's signature visible, so Connexion passes it only the arguments it takes. Were it to see
+    # `**kwargs`, it would also pass everything else it has, such as the authenticated user.
+    @wraps(wrappable)
     def wrapped(*args, **kwargs):
         try:
             return wrappable(*args, **kwargs)
